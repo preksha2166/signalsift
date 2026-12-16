@@ -36,7 +36,7 @@ checkpoint that has to be completed.
 Requirements: Python 3.10+ and a free Groq API key from <https://console.groq.com> (no card needed).
 
 ```bash
-git clone <this repo>
+git clone https://github.com/preksha2166/signalsift.git
 cd signalsift
 python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate

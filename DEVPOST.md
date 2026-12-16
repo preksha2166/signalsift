@@ -7,7 +7,7 @@
 
 **Team:** Preksha Dewoolkar, Chirag Patankar
 
-**Links:** Live demo: **[FILL Render URL]** · Code: **[FILL GitHub URL]** · Video: **[FILL YouTube URL]**
+**Links:** Live demo: **[FILL Render URL]** · Code: https://github.com/preksha2166/signalsift · Video: **[FILL YouTube URL]**
 
 ---
 
