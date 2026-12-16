@@ -1,8 +1,8 @@
 """Minimal client for any OpenAI-compatible chat endpoint.
 
-Default: Groq free tier running Meta's open-weight Llama 3.3 70B.
+Default: Groq free tier running OpenAI's open-weight gpt-oss-120b (Apache 2.0).
 Swap to a fully local, zero-account setup with Ollama by setting
-LLM_BASE_URL=http://localhost:11434/v1 and LLM_MODEL=llama3.1.
+LLM_BASE_URL=http://localhost:11434/v1 and LLM_MODEL=gpt-oss:20b.
 
 Reliability features: JSON mode, rate-limit backoff (honours Retry-After),
 one "repair" retry when the model returns invalid JSON, then a smaller
@@ -44,8 +44,8 @@ def config() -> dict:
     return {
         "base_url": os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/"),
         "api_key": os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY", ""),
-        "model": os.getenv("LLM_MODEL", "llama-3.3-70b-versatile"),
-        "fallback_model": os.getenv("LLM_FALLBACK_MODEL", "llama-3.1-8b-instant"),
+        "model": os.getenv("LLM_MODEL", "openai/gpt-oss-120b"),
+        "fallback_model": os.getenv("LLM_FALLBACK_MODEL", "openai/gpt-oss-20b"),
         "provider": os.getenv("LLM_PROVIDER", "openai_compatible"),
     }
 
@@ -73,12 +73,14 @@ class LLMClient:
             from app.mock_llm import mock_response
             self.mock = mock_response
 
-    def _post(self, model: str, messages: list[dict], temperature: float) -> str:
+    def _post(self, model: str, messages: list[dict], temperature: float, effort: str = "low") -> str:
         headers = {"Content-Type": "application/json"}
         if self.cfg["api_key"]:
             headers["Authorization"] = f"Bearer {self.cfg['api_key']}"
         body = {"model": model, "messages": messages, "temperature": temperature,
-                "response_format": {"type": "json_object"}, "max_tokens": 2048}
+                "response_format": {"type": "json_object"}, "max_tokens": 4096}
+        if "gpt-oss" in model:  # reasoning model: keep thinking short so the free-tier budget lasts
+            body["reasoning_effort"] = effort
         for attempt in range(4):
             try:
                 r = httpx.post(f"{self.cfg['base_url']}/chat/completions", json=body,
@@ -109,7 +111,7 @@ class LLMClient:
             return data["choices"][0]["message"]["content"]
         raise LLMError("Model request failed after retries.")
 
-    def json_call(self, system: str, user: str, temperature: float = 0.1) -> dict:
+    def json_call(self, system: str, user: str, temperature: float = 0.1, effort: str = "low") -> dict:
         if self.mock:
             self.usage.calls += 1
             self.usage.models["mock"] = self.usage.models.get("mock", 0) + 1
@@ -123,7 +125,7 @@ class LLMClient:
             if model != self.cfg["model"]:
                 self.usage.fallbacks += 1
             try:
-                text = self._post(model, messages, temperature)
+                text = self._post(model, messages, temperature, effort)
                 try:
                     return _extract_json(text)
                 except (json.JSONDecodeError, ValueError):

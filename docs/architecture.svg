@@ -65,8 +65,8 @@
   <rect class="box code" x="610" y="270" width="266" height="96"/>
   <text x="624" y="296" class="t">4b. Score + validate (code)</text>
   <text x="624" y="318" class="s">Drop invented insight ids</text>
-  <text x="624" y="336" class="s">Strength = breadth x evidence type</text>
-  <text x="624" y="354" class="s">Unverified quotes count as 0</text>
+  <text x="624" y="336" class="s">Strength = people x evidence type</text>
+  <text x="624" y="354" class="s">-12 per contradicting person</text>
 
   <rect class="box code" x="318" y="530" width="558" height="66"/>
   <text x="332" y="556" class="t">6. Report builder (code, no AI)</text>
@@ -80,8 +80,8 @@
   <!-- provider -->
   <rect class="box llm" x="938" y="134" width="218" height="120"/>
   <text x="952" y="160" class="t">Groq free tier</text>
-  <text x="952" y="182" class="s">Llama 3.3 70B (open weights)</text>
-  <text x="952" y="200" class="s">fallback: Llama 3.1 8B</text>
+  <text x="952" y="182" class="s">gpt-oss-120b (open weights)</text>
+  <text x="952" y="200" class="s">fallback: gpt-oss-20b</text>
   <text x="952" y="222" class="s">OpenAI-compatible API</text>
   <text x="952" y="240" class="s">No card, no paid plan</text>
 

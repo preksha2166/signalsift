@@ -8,10 +8,10 @@ def mock_response(system: str, user: str) -> dict:
         ids = re.findall(r"^(\S+-\d+) \|", user, re.M)
         half = max(1, len(ids) // 2)
         return {"themes": [
-            {"title": "Mock theme A", "claim": "Customers report problem A.", "insight_ids": ids[:half],
+            {"title": "Mock theme A", "claim": "Customers report problem A.", "supporting_ids": ids[:half], "contradicting_ids": ids[half:half + 1],
              "reasoning": "Grouped by mock.", "counter_evidence": "Mock data only.",
              "next_question": "When did this last happen?"},
-            {"title": "Mock theme B", "claim": "Customers report problem B.", "insight_ids": ids[half:] + ["bogus-id"],
+            {"title": "Mock theme B", "claim": "Customers report problem B.", "supporting_ids": ids[half:] + ["bogus-id"],
              "reasoning": "Grouped by mock.", "counter_evidence": "", "next_question": "What did you try?"},
         ]}
     lines = re.findall(r"^L(\d+) \[INTERVIEWEE\] [^:]+: (.+)$", user, re.M)

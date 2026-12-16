@@ -27,16 +27,18 @@ then makes the founder **think harder**, not less.
 
 1. The founder pastes or uploads transcripts, a one-line description of the startup, and **the
    hypothesis they are testing**.
-2. **Extract** (Llama 3.3 70B): for each interview, the pains, workarounds, current spending and
+2. **Extract** (gpt-oss-120b): for each interview, the pains, workarounds, current spending and
    requests, each with a **verbatim quote and line number**, and an honest evidence label:
    past behaviour > current behaviour > opinion > hypothetical.
 3. **Verify** (plain code): every quote is searched for in the original transcript.
    ✓ verified / ≈ near match / ✕ not found. Quotes actually said by the *interviewer* are caught.
    Rules flag the founder's own leading questions ("Would you use…?", "Don't you think…?").
-4. **Cluster** (Llama 3.3 70B): themes written as claims that can be proven wrong, each with **devil's-advocate
-   counter-evidence** and a question to ask next time.
-5. **Score** (plain code): evidence strength from *how many people* said it × *how strong* the
-   evidence is. Unverified quotes count for zero. The breakdown is always visible.
+4. **Cluster** (gpt-oss-120b): themes written as claims that can be proven wrong. Each theme lists the quotes that
+   **support** it *and* the quotes that **contradict** it, plus devil's-advocate counter-evidence and a question to ask next time.
+5. **Score** (plain code): each interviewee counts as much as their strongest evidence, so one person who
+   paid for a fix outweighs three who said "I'd pay". Every interviewee who contradicts a theme costs it
+   12 points. Unverified quotes count for zero. The breakdown is always visible, and if strong evidence
+   fits none of the themes, the founder is warned.
 6. **Human checkpoint**: the founder accepts, rejects, or marks "needs more evidence" on every theme,
    can untick quotes, opens any quote in its original context, and **has to justify accepting
    a theme built on weak evidence**. Then the founder writes their own decision. Until then the
@@ -45,17 +47,20 @@ then makes the founder **think harder**, not less.
    rejected, and feedback on interview technique.
 
 In the demo data (a fictional invoice-reminder startup) the founder's hypothesis is "designers lose hours
-chasing invoices and would pay €15/month". The agent surfaces that the eager "I'd pay €20!" comes
-from hypothetical questions, that one interviewee doesn't have the problem at all, and that the
-strongest pain (from people who had actually paid for tools, debt collectors and late-fee clauses) is
-**knowing who to chase and the awkwardness of it**, not writing reminders. The agent only
-points this out. The founder decides.
+chasing invoices and would pay €15/month to automate reminders". In our real runs the agent showed that:
+- the eager "I'd pay €20!" came only from hypothetical questions, so "willingness to pay" scored **weak (11/100)**;
+- one interviewee contradicts "hours spent chasing" ("once or twice a year… takes five minutes"), which costs that theme points;
+- the strongest evidence is what people already *did*: 50% deposits, late-fee clauses, their own email templates,
+  and automated reminders that were turned off because "they sounded so robotic that a client complained";
+- the founder's own questions ("Would you use…?", "Don't you think…?") were flagged as leading.
+
+The agent only points this out. The founder decides what it means.
 
 ## How we built it
 
 - **Backend:** Python + FastAPI, stateless (nothing a founder pastes is stored).
-- **Model:** Meta Llama 3.3 70B (open weights) on the **Groq free tier**, with Llama 3.1 8B as a
-  backup model. Any OpenAI-compatible endpoint works, including **Ollama on a laptop with no account**.
+- **Model:** OpenAI's **gpt-oss-120b** (open weights, Apache 2.0) on the **Groq free tier**, with gpt-oss-20b as a
+  backup model. (We started on Llama 3.3 70B, but Groq retired its Llama models during the build.) Any OpenAI-compatible endpoint works, including **Ollama on a laptop with no account**.
 - **Frontend:** one HTML page with plain JavaScript and no build step, so anyone can read and change it.
 - **Design principle:** *the model proposes, code checks, the human decides.* Only two kinds of LLM call
   exist (extract, cluster). Verification, scoring, the checkpoint rules and the report are deterministic code.
@@ -70,12 +75,21 @@ points this out. The founder decides.
 
 ## Challenges
 
-- **Models paraphrase "verbatim" quotes.** We stopped asking the model to be honest and started *checking*:
-  fuzzy matching separates exact quotes, light paraphrases and inventions.
+- **Groq retired the Llama models in the middle of the build.** Because the client works with any
+  OpenAI-compatible endpoint, switching to OpenAI's open-weight gpt-oss-120b meant changing two default values.
+- **Contradictions counted as support.** In early real runs the model put "I rarely chase, it takes five minutes"
+  *inside* the theme "freelancers spend hours chasing", which inflated its score. Themes now list supporting
+  and contradicting quotes separately, and contradictions cost points.
+- **Popular hypotheticals looked strong.** Three people saying "I'd pay" outscored one person who actually paid.
+  Each person now counts only as much as their strongest evidence.
+- **Trusting "verbatim" quotes.** LLMs can paraphrase or invent quotes, so we don't take them on trust: code checks every
+  one. In our real runs all 26 quotes matched the transcripts word-for-word, and our tests use a fake model
+  that invents a quote in every interview to prove those are caught and given zero weight.
 - **The free-tier limit on tokens per minute.** We keep calls small (one per interview, one to cluster) and
   added backoff plus a backup model, so a run gets through slowly instead of failing.
-- **Not letting the AI decide.** Early versions gave a "validated: yes/no" verdict. We removed it: the
-  agent now gives strength *with a breakdown* and counter-evidence, and the founder writes the conclusion.
+- **Not letting the AI decide.** It is tempting to end with an AI verdict such as "validated ✅". We left one
+  out on purpose: the agent gives a strength score *with its breakdown* and counter-evidence, and the founder
+  writes the conclusion.
 
 ## What we learned
 
@@ -96,14 +110,15 @@ anonymising names automatically before anything is sent to a model.
 
 | Model | Provider | Role in the agent | Plan | Calls per run |
 |---|---|---|---|---|
-| Llama 3.3 70B Versatile (`llama-3.3-70b-versatile`), open weights (Meta Llama 3.3 Community License) | Groq API | Extracts insights + quotes from each interview; clusters themes with counter-evidence | **Free tier** (no card) | 1 per interview (+1 per extra 9k-character chunk) + 1 for clustering |
-| Llama 3.1 8B Instant (`llama-3.1-8b-instant`), open weights | Groq API | Backup only: used if the main model is rate-limited or fails | **Free tier** | 0 in a normal run |
-| Optional: any Ollama model (e.g. `llama3.1`) | Local, self-hosted | Same roles, fully offline | Open weights, free | Same |
+| gpt-oss-120b (`openai/gpt-oss-120b`), open weights (Apache 2.0) | Groq API | Extracts insights + quotes from each interview (reasoning effort: low); clusters themes with supporting/contradicting evidence (reasoning effort: medium) | **Free tier** (no card) | 1 per interview (+1 per extra 9k-character chunk) + 1 for clustering |
+| gpt-oss-20b (`openai/gpt-oss-20b`), open weights (Apache 2.0) | Groq API | Backup only: used if the main model is rate-limited or fails | **Free tier** | 0 in a normal run |
+| Optional: any Ollama model (e.g. `gpt-oss:20b`) | Local, self-hosted | Same roles, fully offline | Open weights, free | Same |
 
-**Measured on the 4-interview demo:** **[FILL]** calls, **[FILL]** tokens in total (about **[FILL]** in /
-**[FILL]** out). The app prints these numbers on the review screen and in the report of every run.
-Rough guide: about 1,500–2,500 tokens per short interview plus about 2,000–3,000 for clustering. A 4-interview
-run uses well under the free tier's daily allowance.
+**Measured on the 4-interview demo (1,075 words), real runs on 2026-12-16:** **5 calls** and about
+**14,000 tokens** (about 6,000 in / 8,000 out, most of the output being the model's short reasoning).
+A run took **57–73 seconds**, including automatic waits for the free tier's per-minute limit; with a
+lighter clustering setting it took 27 seconds. The app shows these numbers on the review screen and
+in every report. Backup model calls in these runs: 0.
 
 No paid credits, paid plans or premium subscriptions are used at runtime.
 
@@ -154,7 +169,7 @@ For the **4 short demo interviews (1,075 words)** the model gives about **109 mi
 | Step | Time |
 |---|---|
 | Paste/upload transcripts + hypothesis | ~2 min |
-| Agent run | **[FILL measured, e.g. 20–40 s]** |
+| Agent run | **about 1 minute** (57–73 s measured) |
 | Founder review at the checkpoint (reading themes, opening quotes in context, notes, decision) | **[FILL measured]** min |
 | Report | instant |
 

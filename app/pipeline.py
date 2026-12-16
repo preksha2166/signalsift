@@ -104,22 +104,38 @@ def _insight_weight(i: dict) -> float:
     return w * (0.9 if i["verification"] == "close" else 1.0)
 
 
-def score_theme(insights: list[dict], total_interviews: int) -> dict:
-    """Transparent, rule-based evidence strength. Shown with its breakdown."""
+def score_theme(insights: list[dict], total_interviews: int, contradicting: list[dict] | None = None) -> dict:
+    """Transparent, rule-based evidence strength. Shown with its breakdown.
+
+    breadth = interviewees with support, each weighted by their strongest evidence, / all interviewees
+    depth   = average evidence weight of that support (past behaviour 1.0 ... hypothetical 0.15)
+    score   = 100 * (0.5 * breadth + 0.5 * depth) - 12 per interviewee who contradicts it
+              (with an opinion or stronger evidence; hypotheticals do not count against)
+    """
+    contradicting = contradicting or []
     usable = [i for i in insights if _insight_weight(i) > 0]
     people = sorted({i["interview_id"] for i in usable})
-    breadth = len(people) / max(total_interviews, 1)
+    # a hypothetical ("I'd totally use it") cannot outweigh what people actually did: only opinion or stronger counts against
+    against = sorted({i["interview_id"] for i in contradicting if _insight_weight(i) >= 0.35} - set(people))
+    # each person counts as much as their strongest evidence: 3 people saying "I'd pay" < 1 person who paid
+    best = {}
+    for i in usable:
+        best[i["interview_id"]] = max(best.get(i["interview_id"], 0), _insight_weight(i))
+    breadth = sum(best.values()) / max(total_interviews, 1)
     depth = (sum(_insight_weight(i) for i in usable) / len(usable)) if usable else 0.0
-    score = round(100 * (0.5 * breadth + 0.5 * depth))
+    score = max(0, round(100 * (0.5 * breadth + 0.5 * depth)) - 12 * len(against))
     level = "strong" if score >= 65 else "moderate" if score >= 40 else "weak"
-    counts = {k: sum(1 for i in insights if i["evidence_type"] == k) for k in EVIDENCE_WEIGHT}
+    counts = {k: sum(1 for i in usable if i["evidence_type"] == k) for k in EVIDENCE_WEIGHT}
     excluded = len(insights) - len(usable)
-    why = (f"{len(people)} of {total_interviews} interviewees; "
-           f"{counts['past_behavior']} past-behaviour, {counts['current_behavior']} current-behaviour, "
-           f"{counts['opinion']} opinion, {counts['hypothetical']} hypothetical")
+    why = (f"supported by {len(people)} of {total_interviews} interviewees "
+           f"({counts['past_behavior']} past-behaviour, {counts['current_behavior']} current-behaviour, "
+           f"{counts['opinion']} opinion, {counts['hypothetical']} hypothetical)")
+    if against:
+        why += f"; contradicted by {len(against)} interviewee(s), -{12 * len(against)}"
     if excluded:
         why += f"; {excluded} quote(s) excluded (unverified or said by interviewer)"
-    return {"score": score, "level": level, "interviewees": len(people), "breakdown": why,
+    return {"score": score, "level": level, "interviewees": len(people), "against": len(against),
+            "breakdown": why,
             "only_soft_evidence": bool(usable) and not any(
                 i["evidence_type"] in ("past_behavior", "current_behavior") for i in usable)}
 
@@ -129,35 +145,52 @@ def build_themes(llm: LLMClient, insights: list[dict], context: str, hypothesis:
     started = time.time()
     by_id = {i["id"]: i for i in insights}
     listing = "\n".join(
-        f'{i["id"]} | interview={i["interview_id"]} | {i["kind"]} | {i["evidence_type"]} | '
+        f'{i["id"]} | interview={i["interview_id"]} | {i["kind"]} | {i["evidence_type"]} | intensity={i["intensity"]} | '
         f'verified={i["verification"]} | {i["summary"]} | "{i["quote"]}"'
         for i in insights)
     out = llm.json_call(THEMES_SYSTEM, THEMES_USER.format(
         context=context or "(not given)", hypothesis=hypothesis or "(none stated)", insights=listing),
-        temperature=0.2)
+        temperature=0.2, effort="medium")  # the one call that needs to weigh everything
+
+    id_re = re.compile(r"\b(" + "|".join(re.escape(x) for x in sorted(by_id, key=len, reverse=True)) + r")\b") if by_id else None
+
+    def humanise(text: str) -> str:  # "(iv2-4)" means nothing to a founder: show the interviewee instead
+        return id_re.sub(lambda m: by_id[m.group(1)]["interview"], text) if id_re else text
 
     themes, used = [], set()
     for n, th in enumerate(out.get("themes") or [], start=1):
         if not isinstance(th, dict):
             continue
-        ids = [x for x in (th.get("insight_ids") or []) if isinstance(x, str) and x in by_id and x not in used]
+        sup = th.get("supporting_ids") or th.get("insight_ids") or []
+        ids = [x for x in sup if isinstance(x, str) and x in by_id and x not in used]
+        ids = list(dict.fromkeys(ids))
         if not ids:
             continue  # theme cited nothing real: drop it rather than show an unsupported claim
+        contra = [x for x in (th.get("contradicting_ids") or [])
+                  if isinstance(x, str) and x in by_id and x not in ids]
+        contra = list(dict.fromkeys(contra))
         used.update(ids)
         members = [by_id[x] for x in ids]
         themes.append({
             "id": f"t{n}",
             "title": str(th.get("title", f"Theme {n}"))[:120],
-            "claim": str(th.get("claim", ""))[:400],
-            "reasoning": str(th.get("reasoning", ""))[:500],
-            "counter_evidence": str(th.get("counter_evidence") or "The model gave no counter-evidence: look for it yourself.")[:500],
+            "claim": humanise(str(th.get("claim", ""))[:400]),
+            "reasoning": humanise(str(th.get("reasoning", ""))[:500]),
+            "counter_evidence": humanise(str(th.get("counter_evidence") or "The model gave no counter-evidence: look for it yourself.")[:500]),
             "next_question": str(th.get("next_question", ""))[:300],
             "insight_ids": ids,
-            "strength": score_theme(members, total_interviews),
+            "contradicting_ids": contra,
+            "strength": score_theme(members, total_interviews, [by_id[x] for x in contra]),
         })
     themes.sort(key=lambda t: -t["strength"]["score"])
-    unclustered = [i["id"] for i in insights if i["id"] not in used]
-    return {"themes": themes, "unclustered": unclustered, "seconds": round(time.time() - started, 1)}
+    contra_all = {x for t in themes for x in t["contradicting_ids"]}
+    unclustered = sorted((i for i in insights if i["id"] not in used and i["id"] not in contra_all),
+                         key=lambda i: (-_insight_weight(i), -i["intensity"]))
+    unclustered = [i["id"] for i in unclustered]
+    strong_left_out = [x for x in unclustered
+                       if by_id[x]["evidence_type"] in ("past_behavior", "current_behavior") and _insight_weight(by_id[x]) > 0]
+    return {"themes": themes, "unclustered": unclustered, "strong_left_out": strong_left_out,
+            "seconds": round(time.time() - started, 1)}
 
 
 # ------------------------------------------------------------------ time model
@@ -236,6 +269,10 @@ def build_report(payload: dict) -> str:
             out.append(f"- Counter-evidence: {th['counter_evidence']}")
             out.append("- Supporting quotes:")
             out.append(quotes(th))
+            contra = [insights[x] for x in th.get("contradicting_ids", []) if x in insights]
+            if contra:
+                out.append("- Contradicting quotes:")
+                out.extend(f'  - "{i["quote"]}" - {i["interview"]}, line {i["line"]}' for i in contra)
             if th.get("next_question"):
                 out.append(f"- Next question to ask: _{th['next_question']}_")
             out.append("")

@@ -123,7 +123,7 @@ $("#runBtn").onclick = async () => {
     const s2 = logStep("Comparing interviews: grouping evidence into themes, with counter-evidence for each");
     const th = await api("/api/themes", { insights: state.insights, context, hypothesis, total_interviews: state.results.length, words });
     addUsage(th.usage);
-    state.themes = th.themes; state.unclustered = th.unclustered; state.manual = th.manual_estimate;
+    state.themes = th.themes; state.unclustered = th.unclustered; state.strongLeftOut = th.strong_left_out || []; state.manual = th.manual_estimate;
     s2.ok(`${th.themes.length} themes proposed · ${th.unclustered.length} insights left unclustered (shown to you)`);
     logStep("Scoring evidence strength in code (people × evidence type, unverified quotes excluded)").ok("Done, no AI involved");
     state.agentSeconds = (performance.now() - t0) / 1000;
@@ -148,7 +148,8 @@ function renderReview() {
     <div class="stat" title="${esc(JSON.stringify(state.manual))}"><b>~${m} min</b><span>by hand (estimate)</span></div>
     <div class="stat"><b>${state.usage.total_tokens.toLocaleString()}</b><span>tokens · ${state.usage.calls} calls · free</span></div>`;
   const h = $("#hypothesis").value.trim();
-  $("#hypReminder").innerHTML = h ? `<b>Your hypothesis:</b> ${esc(h)} <em>Does the evidence below actually support it?</em>` : "";
+  $("#hypReminder").innerHTML = (h ? `<b>Your hypothesis:</b> ${esc(h)} <em>Does the evidence below actually support it?</em>` : "") +
+    (state.strongLeftOut.length ? `<div class="leftout">⚠ ${state.strongLeftOut.length} piece(s) of behaviour-based evidence (the strongest kind) fit none of the agent's themes. They are listed on the right under “Left out of every theme”: read them before you decide.</div>` : "");
   renderThemes(); renderSide(); updateProgress();
 }
 
@@ -180,7 +181,10 @@ function renderThemes() {
       </div>
       <div class="theme-body">
         <div class="why"><b>Why the agent grouped these</b>${esc(th.reasoning)}</div>
-        <div class="counter"><b>Devil's advocate: what weakens this</b>${esc(th.counter_evidence)}</div>
+        <div class="counter"><b>Devil's advocate: what weakens this</b>${esc(th.counter_evidence)}
+          ${(th.contradicting_ids || []).map((iid) => ins[iid]).filter(Boolean).map((i) =>
+            `<div class="contra">“${esc(i.quote)}” <span class="muted">(${esc(i.interview)}, line ${i.line ?? "?"})</span>
+             ${i.line ? `<button class="linkbtn ctxBtn" data-ins="${i.id}">see in context</button>` : ""}</div>`).join("")}</div>
         ${th.next_question ? `<div class="next">Question to test it next time: <em>${esc(th.next_question)}</em></div>` : ""}
         <ul class="ev">${ev}</ul>
       </div>
@@ -202,7 +206,7 @@ function renderSide() {
     || `<li class="muted">No leading questions detected.</li>`;
   const ins = byId();
   $("#unclustered").innerHTML = state.unclustered.map((id) => { const i = ins[id];
-    return `<li>“${esc(i.quote)}” <span class="muted">(${esc(i.interview)}, ${esc(i.evidence_type.replace("_", " "))})</span></li>`; }).join("")
+    return `<li><span class="chip ${i.evidence_type}">${esc(i.evidence_type.replace("_", " "))}</span> “${esc(i.quote)}” <span class="muted">(${esc(i.interview)}, line ${i.line ?? "?"})</span></li>`; }).join("")
     || `<li class="muted">Every insight was placed in a theme.</li>`;
 }
 

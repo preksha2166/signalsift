@@ -74,3 +74,25 @@ def test_full_api_flow_with_checkpoint():
 def test_rejects_tiny_transcript():
     r = client.post("/api/extract", json={"interview": {"id": "x", "name": "x", "text": "hello"}})
     assert r.status_code == 422
+
+
+def test_contradiction_lowers_score_and_is_not_support():
+    base = dict(by_interviewer=False, verification="verified", evidence_type="current_behavior")
+    sup = [dict(base, interview_id="a"), dict(base, interview_id="b")]
+    alone = score_theme(sup, 4)
+    contested = score_theme(sup, 4, [dict(base, interview_id="c")])
+    assert contested["score"] == alone["score"] - 12 and contested["against"] == 1
+    assert contested["interviewees"] == 2 and "contradicted by 1" in contested["breakdown"]
+
+
+def test_hypothetical_does_not_contradict_behaviour():
+    base = dict(by_interviewer=False, verification="verified", evidence_type="current_behavior")
+    sup = [dict(base, interview_id="a")]
+    s = score_theme(sup, 4, [dict(base, interview_id="c", evidence_type="hypothetical")])
+    assert s["against"] == 0
+
+
+def test_many_hypotheticals_stay_weak():
+    base = dict(by_interviewer=False, verification="verified", evidence_type="hypothetical")
+    s = score_theme([dict(base, interview_id=x) for x in "abc"], 4)
+    assert s["level"] == "weak" and s["only_soft_evidence"]

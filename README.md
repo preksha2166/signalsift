@@ -21,9 +21,12 @@ checkpoint that has to be completed.
    ✓ verified, ≈ near match, or ✕ not found. Quotes that were actually said by the interviewer are
    caught. Rule-based checks flag leading, hypothetical and pitching questions.
 3. **Cluster** (LLM, one call): themes written as claims that can be proven wrong, each with the agent's
-   reasoning, **devil's-advocate counter-evidence**, and a past-focused question to ask next time.
-4. **Score** (code, no AI): evidence strength = how many interviewees × how strong their evidence
-   is. Unverified quotes count for nothing. The breakdown is shown, not just the number.
+   reasoning, the quotes that **support** it and the quotes that **contradict** it, devil's-advocate
+   counter-evidence, and a past-focused question to ask next time.
+4. **Score** (code, no AI): evidence strength = interviewees, each weighted by their strongest evidence
+   (someone who paid for a fix counts more than three people saying "I'd pay"), minus 12 points for each
+   interviewee who contradicts the theme. Unverified quotes count for nothing. The breakdown is shown,
+   not just the number. Strong evidence that fits no theme triggers a warning.
 5. **Human checkpoint**: for each theme the founder chooses *Accept / Needs more evidence / Reject*,
    can untick quotes they don't trust, opens any quote in context, and **must write a reason to
    accept a theme that rests on weak or soft evidence**. The founder also writes the decision
@@ -33,7 +36,7 @@ checkpoint that has to be completed.
 
 ## Run it locally (about 2 minutes)
 
-Requirements: Python 3.10+ and a free Groq API key from <https://console.groq.com> (no card needed).
+Requirements: Python 3.10+ and a free Groq API key (runs OpenAI's open-weight gpt-oss-120b) from <https://console.groq.com> (no card needed).
 
 ```bash
 git clone https://github.com/preksha2166/signalsift.git
@@ -53,14 +56,14 @@ tab only and is never stored.
 ### 100% local, with no account (Ollama)
 
 ```bash
-ollama pull llama3.1
+ollama pull gpt-oss:20b
 # in .env:
 LLM_BASE_URL=http://localhost:11434/v1
-LLM_MODEL=llama3.1
-LLM_FALLBACK_MODEL=llama3.1
+LLM_MODEL=gpt-oss:20b
+LLM_FALLBACK_MODEL=gpt-oss:20b
 ```
 
-Transcripts then never leave your machine. Results are weaker with an 8B model than with Llama 3.3 70B,
+Transcripts then never leave your machine. gpt-oss-20b needs about 16 GB of memory and is weaker than gpt-oss-120b,
 but the code checks (quote verification, scoring, the checkpoint) work the same way.
 
 ### Deploy for free (Render)

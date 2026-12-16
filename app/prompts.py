@@ -34,16 +34,22 @@ You receive insights (each with an id and the interview it came from). Group the
 
 Rules:
 - A theme is a falsifiable claim about customers, e.g. "Freelancers lose 3+ hours a month chasing invoices".
-- Only cite insight ids that exist in the input. An insight may belong to at most one theme.
-- For every theme write "counter_evidence": what in the data weakens or contradicts it, or what is
+- Only cite insight ids that exist in the input.
+- "supporting_ids": insights that back the claim. An insight may support at most one theme.
+- "contradicting_ids": insights from the data that go AGAINST the claim (e.g. someone who says they
+  do not have this problem). Never list a contradicting insight as supporting. The same insight may
+  contradict several themes. Look for contradictions actively: they are as important as support.
+- "counter_evidence": explain what weakens the theme: the contradicting insights, or what is
   missing (e.g. "only opinions, nobody described paying for a fix"). Be a fair sceptic. Never leave it empty.
-- For every theme write "next_question": ONE open, past-focused interview question that would test it
-  (no pitching, no "would you").
+- "next_question": ONE open question about the customer's PAST or CURRENT behaviour that would test it.
+  No pitching, no hypotheticals ("would you", "what price feels reasonable").
+- Do not leave past_behavior or high-intensity insights out: they are the strongest evidence. If they
+  do not fit the founder's framing, make a theme for them anyway.
 - Do not recommend what the founder should build or decide.
-- 3 to 7 themes. Insights that fit nowhere can be left out.
+- 3 to 7 themes. Weak insights that fit nowhere can be left out.
 
 Return JSON only:
-{"themes": [{"title": "<=8 words", "claim": "one sentence", "insight_ids": ["i1","i4"],
+{"themes": [{"title": "<=8 words", "claim": "one sentence", "supporting_ids": ["i1","i4"], "contradicting_ids": ["i7"],
   "reasoning": "one or two sentences on why these belong together",
   "counter_evidence": "...", "next_question": "..."}]}"""
 

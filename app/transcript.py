@@ -137,10 +137,10 @@ def verify_quote(t: Transcript, quote: str, hint_line: int | None = None) -> dic
 # Based on well-known customer-discovery guidance ("talk about their life, not
 # your idea; ask about the past, not the future; don't fish for compliments").
 LEADING_RULES = [
-    (r"\b(would|will) you (use|pay|buy|try|switch|sign up|recommend)\b", "hypothetical",
-     "Asks about future behaviour, which people over-promise. Ask what they did last time instead."),
     (r"\bhow much would you pay\b", "hypothetical",
      "Price answers to hypotheticals are unreliable. Ask what they currently spend on this problem."),
+    (r"\b(would|will) you (use|pay|buy|try|switch|sign up|recommend)\b", "hypothetical",
+     "Asks about future behaviour, which people over-promise. Ask what they did last time instead."),
     (r"\b(don'?t|wouldn'?t|isn'?t|aren'?t|doesn'?t) (you|it|that|this)\b.*\?", "leading",
      "Negative-question form pushes towards 'yes'. Ask an open question."),
     (r"\b(do|did) you (like|love)\b", "compliment",
