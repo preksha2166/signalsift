@@ -66,9 +66,18 @@ def test_full_api_flow_with_checkpoint():
     payload = {"themes": th["themes"], "insights": insights, "reviews": {}, "decision": "Interview more agencies."}
     # checkpoint enforced server-side
     assert client.post("/api/report", json=payload).status_code == 409
-    payload["reviews"] = {t["id"]: {"verdict": "accept" if k == 0 else "reject", "note": "ok"} for k, t in enumerate(th["themes"])}
+    payload["reviews"] = {t["id"]: {"verdict": "accept" if k == 0 else "needs_evidence", "note": "ok"} for k, t in enumerate(th["themes"])}
+    assert th["themes"][0]["stance"] == "neutral"  # no hypothesis given -> always neutral
+    ch = client.post("/api/challenge", json={"theme": th["themes"][0], "challenge": "Tom is an outlier", "insights": insights}).json()
+    assert ch["agrees_ids"] and "bogus" not in ch["disagrees_ids"] and "Mom" not in ch["response"]
+    payload["reviews"][th["themes"][0]["id"]]["challenges"] = [ch]
+    payload["reflection"] = {"confidence_before": 70, "confidence_after": 40, "notes": ["You accepted a weak theme."]}
+    payload["names"] = {"Participant 1": "Maya"}
+    payload["stats"] = [body["stats"] | {"interview": "Participant 1"}]
     rep = client.post("/api/report", json=payload)
-    assert rep.status_code == 200 and "Founder's decision" in rep.text and "Rejected by founder" in rep.text
+    assert rep.status_code == 200 and "Founder's decision" in rep.text and "Needs more evidence" in rep.text
+    assert "70% before" in rep.text and "Founder challenged" in rep.text and "Next interview guide" in rep.text
+    assert "| Maya |" in rep.text
 
 
 def test_rejects_tiny_transcript():
@@ -96,3 +105,10 @@ def test_many_hypotheticals_stay_weak():
     base = dict(by_interviewer=False, verification="verified", evidence_type="hypothetical")
     s = score_theme([dict(base, interview_id=x) for x in "abc"], 4)
     assert s["level"] == "weak" and s["only_soft_evidence"]
+
+
+def test_interview_stats():
+    from app.transcript import interview_stats
+    t = parse_transcript("lena", "Lena", (SAMPLES / "03_lena_ux_freelancer.txt").read_text(encoding="utf-8"))
+    st = interview_stats(t, flag_interviewer_questions(t))
+    assert st["future_questions"] >= 3 and st["past_questions"] >= 2 and 0 < st["interviewer_talk_share"] < 1

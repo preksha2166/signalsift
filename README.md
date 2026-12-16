@@ -14,25 +14,19 @@ checkpoint that has to be completed.
 
 ## What it does
 
-1. **Extract** (LLM, one call per interview): pains, workarounds, spending, requests, each with a
-   verbatim quote, line number and evidence type (*past behaviour, current behaviour, opinion,
-   hypothetical*).
-2. **Verify** (code, no AI): every quote is searched for in the original transcript and marked
-   ✓ verified, ≈ near match, or ✕ not found. Quotes that were actually said by the interviewer are
-   caught. Rule-based checks flag leading, hypothetical and pitching questions.
-3. **Cluster** (LLM, one call): themes written as claims that can be proven wrong, each with the agent's
-   reasoning, the quotes that **support** it and the quotes that **contradict** it, devil's-advocate
-   counter-evidence, and a past-focused question to ask next time.
-4. **Score** (code, no AI): evidence strength = interviewees, each weighted by their strongest evidence
-   (someone who paid for a fix counts more than three people saying "I'd pay"), minus 12 points for each
-   interviewee who contradicts the theme. Unverified quotes count for nothing. The breakdown is shown,
-   not just the number. Strong evidence that fits no theme triggers a warning.
-5. **Human checkpoint**: for each theme the founder chooses *Accept / Needs more evidence / Reject*,
-   can untick quotes they don't trust, opens any quote in context, and **must write a reason to
-   accept a theme that rests on weak or soft evidence**. The founder also writes the decision
-   themselves. The report button stays locked until this is done, and the server checks it again.
-6. **Report** (code, no AI): Markdown containing only what the founder decided, with sources,
-   rejected themes, interview-technique feedback, and the model calls and tokens used.
+| Step | Who | What happens |
+|---|---|---|
+| 1. Set up | Founder | Transcripts, startup context, **hypothesis + confidence (0–100%)**. Privacy mode swaps names, emails and phone numbers for pseudonyms **in the browser**. |
+| 2. Extract | LLM (1 call / interview) | Pains, workarounds, spending, each with a verbatim quote, line number and evidence type (*past behaviour > current behaviour > opinion > hypothetical*). |
+| 3. Verify | Code | Every quote is found in the transcript (✓ / ≈ / ✕); interviewer quotes caught; leading questions, talk-time share and past-vs-future questions measured. |
+| 4. Cluster | LLM (1 call) | Themes as claims that can be proven wrong, with **supporting and contradicting** quotes, devil's-advocate counter-evidence, a next question, and stance vs. the hypothesis. |
+| 5. Score | Code | Each person counts by their strongest evidence; each contradicting person costs 12 points; unverified quotes count for nothing. Breakdown always shown. |
+| 6. **Review (checkpoint)** | Founder | Accept / needs evidence / reject every theme, untick quotes, open quotes in context, **challenge the agent** (LLM answers from evidence only), evidence matrix, interview-technique tab. Weak evidence needs a written reason. |
+| 7. **Decide** | Founder + code | **Bias check** from the founder's own choices, **prediction vs. evidence**, confidence before → after, and the decision written by the founder. |
+| 8. Report | Code | Markdown/PDF: decision, reflection, themes with quotes and notes, **next interview guide**, technique table, measured time and token cost. |
+
+Also: autosave and resume, export/import of a session (.json), keyboard shortcuts (J/K, A/N/R, C, ?), drag-and-drop
+upload, mobile layout, and a server-side check that every theme has a decision (HTTP 409 otherwise).
 
 ## Run it locally (about 2 minutes)
 
@@ -84,8 +78,9 @@ python -m pytest -q
 ```
 
 The tests use a mock model that deliberately makes up a quote in every interview, and check that the
-verifier catches it, that ids the model invents are dropped, and that the report is refused (HTTP 409)
-until every theme has a verdict.
+verifier catches it, that ids the model invents are dropped, that contradictions and hypotheticals are scored
+correctly, that challenge answers drop invented ids, and that the report is refused (HTTP 409) until every theme
+has a verdict.
 
 ## Project layout
 

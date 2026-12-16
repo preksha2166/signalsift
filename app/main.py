@@ -65,6 +65,13 @@ class ThemesReq(BaseModel):
     words: int = 0
 
 
+class ChallengeReq(BaseModel):
+    theme: dict
+    challenge: str = Field(min_length=3, max_length=600)
+    insights: list[dict] = Field(max_length=200)
+    context: str = Field("", max_length=1000)
+
+
 @app.exception_handler(LLMError)
 async def llm_error(_req, exc: LLMError):
     return JSONResponse({"detail": str(exc)}, status_code=502)
@@ -114,6 +121,15 @@ def themes(req: ThemesReq, request: Request, x_llm_key: str | None = Header(None
     result = pipeline.build_themes(llm, req.insights, req.context, req.hypothesis, req.total_interviews)
     result["usage"] = llm.usage.as_dict()
     result["manual_estimate"] = pipeline.manual_minutes_estimate(req.words, req.total_interviews)
+    return result
+
+
+@app.post("/api/challenge")
+def challenge(req: ChallengeReq, request: Request, x_llm_key: str | None = Header(None)):
+    _rate_limit(request, x_llm_key)
+    llm = _client(x_llm_key)
+    result = pipeline.challenge_theme(llm, req.theme, req.challenge.strip(), req.insights, req.context)
+    result["usage"] = llm.usage.as_dict()
     return result
 
 

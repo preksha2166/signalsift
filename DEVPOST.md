@@ -25,36 +25,57 @@ then makes the founder **think harder**, not less.
 
 ## What it does
 
-1. The founder pastes or uploads transcripts, a one-line description of the startup, and **the
-   hypothesis they are testing**.
-2. **Extract** (gpt-oss-120b): for each interview, the pains, workarounds, current spending and
-   requests, each with a **verbatim quote and line number**, and an honest evidence label:
-   past behaviour > current behaviour > opinion > hypothetical.
-3. **Verify** (plain code): every quote is searched for in the original transcript.
-   ✓ verified / ≈ near match / ✕ not found. Quotes actually said by the *interviewer* are caught.
-   Rules flag the founder's own leading questions ("Would you use…?", "Don't you think…?").
-4. **Cluster** (gpt-oss-120b): themes written as claims that can be proven wrong. Each theme lists the quotes that
-   **support** it *and* the quotes that **contradict** it, plus devil's-advocate counter-evidence and a question to ask next time.
-5. **Score** (plain code): each interviewee counts as much as their strongest evidence, so one person who
-   paid for a fix outweighs three who said "I'd pay". Every interviewee who contradicts a theme costs it
-   12 points. Unverified quotes count for zero. The breakdown is always visible, and if strong evidence
-   fits none of the themes, the founder is warned.
-6. **Human checkpoint**: the founder accepts, rejects, or marks "needs more evidence" on every theme,
-   can untick quotes, opens any quote in its original context, and **has to justify accepting
-   a theme built on weak evidence**. Then the founder writes their own decision. Until then the
-   report cannot be created, and the server checks this as well.
-7. **Report**: a Markdown file with only the founder's decisions, the sources behind them, what was
-   rejected, and feedback on interview technique.
+**1 · Set up.** The founder pastes or drops in transcripts, describes the startup, states **the hypothesis
+they are testing** and **how confident they are** in it (0–100%). **Privacy mode** (on by default) replaces
+interviewee names, emails and phone numbers with pseudonyms *in the browser*, so real names never reach the
+AI provider.
 
-In the demo data (a fictional invoice-reminder startup) the founder's hypothesis is "designers lose hours
-chasing invoices and would pay €15/month to automate reminders". In our real runs the agent showed that:
-- the eager "I'd pay €20!" came only from hypothetical questions, so "willingness to pay" scored **weak (11/100)**;
-- one interviewee contradicts "hours spent chasing" ("once or twice a year… takes five minutes"), which costs that theme points;
-- the strongest evidence is what people already *did*: 50% deposits, late-fee clauses, their own email templates,
-  and automated reminders that were turned off because "they sounded so robotic that a client complained";
-- the founder's own questions ("Would you use…?", "Don't you think…?") were flagged as leading.
+**2 · The agent works** (about 20–70 s, 5 calls for 4 interviews):
+- **Extract** (gpt-oss-120b): for each interview, pains, workarounds, spending and requests, each with a
+  **verbatim quote and line number** and an honest evidence label: past behaviour > current behaviour > opinion > hypothetical.
+- **Verify** (plain code): every quote is searched for in the original transcript (✓ verified / ≈ near match /
+  ✕ not found). Quotes said by the *interviewer* are caught. Rules flag leading questions and measure how much the
+  interviewer talked and how many questions were about the past vs. the future.
+- **Cluster** (gpt-oss-120b): themes written as claims that can be proven wrong. Each has **supporting and contradicting quotes**,
+  devil's-advocate counter-evidence, a next question to ask, and whether it **supports or contradicts the hypothesis**.
+- **Score** (plain code): each interviewee counts as much as their strongest evidence (one person who paid
+  outweighs three who said "I'd pay"), every contradicting interviewee costs 12 points, and unverified quotes count
+  for zero. The breakdown is always visible.
+- While it runs, the founder is asked to **write down a prediction** of what the interviews will show, so
+  hindsight bias is visible later.
 
-The agent only points this out. The founder decides what it means.
+**3 · Human checkpoint: the founder reviews.**
+- **Themes:** accept / needs more evidence / reject each one, untick quotes, open any quote in context, and
+  **challenge the agent** ("Tom is an outlier"). The agent answers from the evidence only, showing quotes that back
+  the challenge and quotes against it, plus what's missing. It never agrees just to please.
+- **Evidence matrix:** themes × interviewees, showing themes that rest on one person and people who contradict a theme.
+- **Interviews & technique:** talk-time share, past vs. future questions, leading questions with better wording,
+  and strong evidence that fit no theme.
+- Accepting a theme built on weak or soft evidence **requires a written reason**. Keyboard shortcuts (J/K, A/N/R, C)
+  make reviewing fast.
+
+**4 · The founder decides.** A **bias check** (plain code, from the founder's own choices) asks pointed questions:
+*"You accepted 2 weak themes that agree with your hypothesis. Would you have accepted them if they disagreed?"*,
+*"You rejected a theme that contradicts your hypothesis although its evidence is strong"*, *"Your confidence did not go
+down despite strong evidence against"*, with **Revisit** links. The prediction is shown next to what was found, and
+the founder sets their **confidence after** and writes the decision. The agent never writes it.
+
+**5 · Report.** Markdown (or print to PDF) with the founder's decision, the reflection (confidence before → after,
+prediction, bias notes), every theme with its supporting and contradicting quotes and the founder's notes and
+challenges, a **ready-to-use next interview guide**, a technique table, and the measured time and token cost.
+Sessions autosave in the browser and can be exported or imported as JSON.
+
+**What it found in our demo** (a fictional invoice-reminder startup, hypothesis: "designers lose hours chasing invoices and
+would pay €15/month to automate reminders"). In a real run:
+- both themes that **support** the hypothesis came out **weak** ("hours spent on reminder emails" 38/100,
+  "willingness to pay €15–20" 9/100, which rests only on hypothetical answers);
+- the **strongest** theme (70/100) **contradicts** it: the pain is *cash-flow stress, not time*;
+- what people already *did* (50% deposits, late-fee clauses, their own templates, turning off robotic
+  automated reminders) outweighs what they said they would do;
+- 9 of the interviewer's questions were flagged as leading or hypothetical ("Would you use…?", "Don't you think…?").
+
+When we played a biased founder (accepting the weak supporting themes and rejecting the strong contradicting one),
+the bias check flagged all of it. The agent points things out; the founder decides what they mean.
 
 ## How we built it
 
@@ -99,8 +120,8 @@ accept this?" exactly when the evidence is thin.
 
 ## What's next
 
-Direct import from Otter/Zoom/Meet transcripts, tracking themes across interview rounds, and
-anonymising names automatically before anything is sent to a model.
+Direct import from Otter/Zoom/Meet transcripts, comparing themes across interview rounds (did confidence move
+the right way?), and stronger anonymisation (company and place names) before anything is sent to a model.
 
 ---
 
@@ -114,11 +135,11 @@ anonymising names automatically before anything is sent to a model.
 | gpt-oss-20b (`openai/gpt-oss-20b`), open weights (Apache 2.0) | Groq API | Backup only: used if the main model is rate-limited or fails | **Free tier** | 0 in a normal run |
 | Optional: any Ollama model (e.g. `gpt-oss:20b`) | Local, self-hosted | Same roles, fully offline | Open weights, free | Same |
 
-**Measured on the 4-interview demo (1,075 words), real runs on 2026-12-16:** **5 calls** and about
-**14,000 tokens** (about 6,000 in / 8,000 out, most of the output being the model's short reasoning).
-A run took **57–73 seconds**, including automatic waits for the free tier's per-minute limit; with a
-lighter clustering setting it took 27 seconds. The app shows these numbers on the review screen and
-in every report. Backup model calls in these runs: 0.
+**Measured on the 4-interview demo (1,075 words), real runs on 2026-12-16:** **5 calls** and
+**12,000–14,000 tokens** (about 6,000 in, 6,000–8,000 out, much of the output being the model's short reasoning).
+A run took **18–73 seconds**: 18 s with a fresh rate-limit window, longer when the free tier's per-minute limit
+made the client wait and retry. Each optional "challenge the agent" adds 1 call (about 2,000–3,000 tokens).
+The app shows the totals on the review screen and in every report. Backup model calls in these runs: 0.
 
 No paid credits, paid plans or premium subscriptions are used at runtime.
 
@@ -169,8 +190,8 @@ For the **4 short demo interviews (1,075 words)** the model gives about **109 mi
 | Step | Time |
 |---|---|
 | Paste/upload transcripts + hypothesis | ~2 min |
-| Agent run | **about 1 minute** (57–73 s measured) |
-| Founder review at the checkpoint (reading themes, opening quotes in context, notes, decision) | **[FILL measured]** min |
+| Agent run | **18–73 s** (measured) |
+| Founder review at the checkpoint (reading themes, opening quotes in context, notes, decision) | **[FILL measured]** min. The app times this automatically and prints it in the report ("How this was produced") |
 | Report | instant |
 
 **Measured trial:** **[FILL: e.g. "Chirag synthesised the 4 demo interviews by hand in __ min; Preksha did it
@@ -194,6 +215,9 @@ interviews, and the evidence labels stop a founder building on "I'd totally pay 
 | Proposes themes, with counter-evidence and a strength breakdown | **Accept / Needs more evidence / Reject** for every theme | Which pattern matters depends on the founder's market, strategy and appetite for risk |
 | Flags weak or soft evidence | Must **write a reason** to accept a theme built on weak or soft evidence | This adds friction exactly where confirmation bias does most damage |
 | Suggests a next interview question per theme | What to do next, **written by the founder**: the agent never drafts it | The decision (pivot, keep going, interview more) is the founder's job |
+| Answers when the founder **challenges** a theme, citing quotes on both sides | Whether the challenge holds | The founder may know context the transcripts don't. The agent shows where the data disagrees instead of agreeing to please |
+| Computes a **bias check** from the founder's own choices and confidence change | Whether to revisit any decision | It asks questions; it never overrides a decision |
+| Shows the founder's **prediction** next to the findings | What they actually learned | Hindsight bias is easier to see with a written prediction |
 | Builds the report from those decisions | Whether and with whom to share it | The agent takes no outside action |
 
 **Why this design:** an agent that says "validated ✅" replaces judgment. Ours shows *why* a claim might be
@@ -210,11 +234,15 @@ again on the server, so it can't be skipped.
 
 **Privacy.** SignalSift's server is stateless: it stores no transcripts, results or keys and has no
 database. Transcripts **are sent to the model provider** (Groq) to be processed and fall under that provider's
-terms. The UI warns about this before a run and suggests removing names. For sensitive interviews, run with
+terms. **Privacy mode (on by default)** replaces interviewee names, emails and phone numbers with pseudonyms
+*in the browser* before anything is sent, and maps them back only on the founder's screen and in their report.
+Autosaved sessions live in the browser's local storage on the founder's device only, and can be cleared from Settings. For sensitive interviews, run with
 **Ollama** locally and nothing leaves the laptop. Founders should get interviewees' consent before running recordings through
 any AI tool.
 
 **Known limitations.**
+- Privacy mode uses simple rules: it replaces speaker names and their parts, emails and phone numbers, but not company
+  names, places or other identifying details mentioned in the conversation. Read transcripts before running them.
 - Transcripts need one speaker turn per line. Poorly formatted exports can mislabel who is speaking.
 - English-first: the prompts and leading-question rules are written in English. Other languages work less reliably
   and the rules will miss non-English leading questions.

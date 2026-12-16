@@ -26,22 +26,23 @@
   <!-- browser -->
   <rect class="box" x="44" y="134" width="210" height="96"/>
   <text x="58" y="160" class="t">1. Input</text>
-  <text x="58" y="182" class="s">Transcripts (paste/upload)</text>
-  <text x="58" y="200" class="s">Startup context</text>
-  <text x="58" y="218" class="s">Founder's hypothesis</text>
+  <text x="58" y="182" class="s">Transcripts + hypothesis</text>
+  <text x="58" y="200" class="s">Confidence before · prediction</text>
+  <text x="58" y="218" class="s">Privacy: names → pseudonyms</text>
 
   <rect class="box human" x="44" y="330" width="210" height="150"/>
   <text x="58" y="356" class="t">5. HUMAN CHECKPOINT</text>
-  <text x="58" y="378" class="s">Per theme: Accept / Needs</text>
-  <text x="58" y="395" class="s">evidence / Reject + note</text>
-  <text x="58" y="412" class="s">Exclude untrusted quotes</text>
-  <text x="58" y="429" class="s">Weak evidence needs a reason</text>
-  <text x="58" y="446" class="s">Founder writes the decision</text>
+  <text x="58" y="378" class="s">Accept / Needs evidence / Reject</text>
+  <text x="58" y="395" class="s">Untick quotes · see in context</text>
+  <text x="58" y="412" class="s">Challenge the agent</text>
+  <text x="58" y="429" class="s">Evidence matrix · technique</text>
+  <text x="58" y="446" class="s">Weak evidence needs a reason</text>
   <text x="58" y="466" class="s" font-weight="600">Report locked until done</text>
 
-  <rect class="box" x="44" y="530" width="210" height="66"/>
-  <text x="58" y="556" class="t">7. Report (.md)</text>
-  <text x="58" y="576" class="s">Only founder-accepted claims</text>
+  <rect class="box human" x="44" y="522" width="210" height="80"/>
+  <text x="58" y="546" class="t">7. Decide → report</text>
+  <text x="58" y="566" class="s">Bias check + belief shift (code)</text>
+  <text x="58" y="584" class="s">Founder writes the decision</text>
 
   <!-- server -->
   <rect class="box llm" x="318" y="134" width="270" height="96"/>
@@ -72,10 +73,14 @@
   <text x="332" y="556" class="t">6. Report builder (code, no AI)</text>
   <text x="332" y="576" class="s">Server re-checks every theme has a verdict (HTTP 409 otherwise) · templated from founder decisions</text>
 
-  <rect class="box" x="318" y="410" width="558" height="80"/>
+  <rect class="box" x="318" y="410" width="270" height="80"/>
   <text x="332" y="436" class="t">Reliability layer</text>
-  <text x="332" y="458" class="s">JSON mode · invalid-JSON repair retry · 429/5xx backoff (Retry-After) · fallback model</text>
-  <text x="332" y="476" class="s">Chunking for long transcripts · per-IP rate limit on shared key · token + call counter</text>
+  <text x="332" y="458" class="s">JSON mode · repair retry · backoff</text>
+  <text x="332" y="476" class="s">fallback model · chunking · rate limit</text>
+  <rect class="box llm" x="610" y="410" width="266" height="80"/>
+  <text x="624" y="436" class="t">Challenge (on demand)</text>
+  <text x="624" y="458" class="s">Answers founder pushback from</text>
+  <text x="624" y="476" class="s">evidence only, cites both sides</text>
 
   <!-- provider -->
   <rect class="box llm" x="938" y="134" width="218" height="120"/>
@@ -97,11 +102,12 @@
   <path class="ln" d="M743 230 V250 H453 V268"/>
   <path class="ln" d="M588 318 H608"/>
   <path class="ln" d="M743 366 V385 H230 V328"/>
-  <text x="440" y="400" class="lbl">themes + evidence + scores</text>
-  <path class="ln" d="M150 480 V505 H597 V528"/>
-  <text x="300" y="500" class="lbl">decisions</text>
+  <text x="440" y="380" class="lbl">themes + evidence + scores</text>
+  <path class="ln" d="M254 440 H290 V505 H597 V528"/>
+  <text x="300" y="519" class="lbl">decisions</text>
   <path class="ln" d="M318 563 H256"/>
+  <path class="ln" d="M254 412 H300 V400 H743 V408" stroke-dasharray="4 4"/>
   <path class="ln" d="M453 134 V124 H1047 V132" stroke-dasharray="4 4"/>
-  <text x="640" y="117" class="lbl">LLM calls: 1 per interview (more only if very long) + 1 to cluster</text>
+  <text x="560" y="117" class="lbl">LLM calls: 1 per interview + 1 to cluster (+ challenges)</text>
   <path class="ln" d="M588 282 H599 V258 H905 V200 H936" stroke-dasharray="4 4"/>
 </svg>

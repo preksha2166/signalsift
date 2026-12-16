@@ -16,8 +16,9 @@ import re
 import time
 
 from app.llm import LLMClient
-from app.prompts import EXTRACT_SYSTEM, EXTRACT_USER, THEMES_SYSTEM, THEMES_USER
-from app.transcript import Transcript, chunk_lines, flag_interviewer_questions, verify_quote
+from app.prompts import (CHALLENGE_SYSTEM, CHALLENGE_USER, EXTRACT_SYSTEM, EXTRACT_USER, THEMES_SYSTEM,
+                         THEMES_USER)
+from app.transcript import Transcript, chunk_lines, flag_interviewer_questions, interview_stats, verify_quote
 
 EVIDENCE_WEIGHT = {"past_behavior": 1.0, "current_behavior": 0.8, "opinion": 0.4, "hypothetical": 0.15}
 KINDS = {"pain", "workaround", "spend", "goal", "request", "positive", "objection"}
@@ -92,6 +93,7 @@ def extract_interview(llm: LLMClient, t: Transcript, context: str) -> dict:
 
     return {"interview_id": t.id, "interview": t.name, "words": t.word_count,
             "insights": insights, "interviewer_issues": issues, "dropped": dropped,
+            "stats": interview_stats(t, issues),
             "seconds": round(time.time() - started, 1)}
 
 
@@ -140,22 +142,47 @@ def score_theme(insights: list[dict], total_interviews: int, contradicting: list
                 i["evidence_type"] in ("past_behavior", "current_behavior") for i in usable)}
 
 
+def make_humaniser(by_id: dict):
+    """Replace insight ids in model text ("(iv2-4)") with the interview name, which means something to a founder."""
+    if not by_id:
+        return lambda text: text
+    id_re = re.compile(r"\b(" + "|".join(re.escape(x) for x in sorted(by_id, key=len, reverse=True)) + r")\b")
+    return lambda text: id_re.sub(lambda m: by_id[m.group(1)]["interview"], text)
+
+
+def _listing(insights: list[dict]) -> str:
+    return "\n".join(
+        f'{i["id"]} | interview={i["interview_id"]} | {i["kind"]} | {i["evidence_type"]} | intensity={i["intensity"]} | '
+        f'verified={i["verification"]} | {i["summary"]} | "{i["quote"]}"'
+        for i in insights)
+
+
+def challenge_theme(llm: LLMClient, theme: dict, challenge: str, insights: list[dict], context: str) -> dict:
+    """Founder pushes back on a theme; the agent answers from the evidence only (it never decides)."""
+    by_id = {i["id"]: i for i in insights}
+    out = llm.json_call(CHALLENGE_SYSTEM, CHALLENGE_USER.format(
+        context=context or "(not given)", title=theme.get("title", ""), claim=theme.get("claim", ""),
+        sup=", ".join(theme.get("insight_ids", [])), contra=", ".join(theme.get("contradicting_ids", [])),
+        challenge=challenge, insights=_listing(insights)), temperature=0.2)
+    humanise = make_humaniser(by_id)
+    clean = lambda ids: list(dict.fromkeys(x for x in (ids or []) if isinstance(x, str) and x in by_id))
+    agrees = clean(out.get("agrees_ids"))
+    disagrees = [x for x in clean(out.get("disagrees_ids")) if x not in agrees]
+    return {"challenge": challenge, "response": humanise(str(out.get("response", "")))[:900],
+            "agrees_ids": agrees, "disagrees_ids": disagrees,
+            "missing": humanise(str(out.get("missing", "")))[:400]}
+
+
 def build_themes(llm: LLMClient, insights: list[dict], context: str, hypothesis: str,
                  total_interviews: int) -> dict:
     started = time.time()
     by_id = {i["id"]: i for i in insights}
-    listing = "\n".join(
-        f'{i["id"]} | interview={i["interview_id"]} | {i["kind"]} | {i["evidence_type"]} | intensity={i["intensity"]} | '
-        f'verified={i["verification"]} | {i["summary"]} | "{i["quote"]}"'
-        for i in insights)
+    listing = _listing(insights)
     out = llm.json_call(THEMES_SYSTEM, THEMES_USER.format(
         context=context or "(not given)", hypothesis=hypothesis or "(none stated)", insights=listing),
         temperature=0.2, effort="medium")  # the one call that needs to weigh everything
 
-    id_re = re.compile(r"\b(" + "|".join(re.escape(x) for x in sorted(by_id, key=len, reverse=True)) + r")\b") if by_id else None
-
-    def humanise(text: str) -> str:  # "(iv2-4)" means nothing to a founder: show the interviewee instead
-        return id_re.sub(lambda m: by_id[m.group(1)]["interview"], text) if id_re else text
+    humanise = make_humaniser(by_id)
 
     themes, used = [], set()
     for n, th in enumerate(out.get("themes") or [], start=1):
@@ -171,8 +198,12 @@ def build_themes(llm: LLMClient, insights: list[dict], context: str, hypothesis:
         contra = list(dict.fromkeys(contra))
         used.update(ids)
         members = [by_id[x] for x in ids]
+        stance = th.get("stance") if th.get("stance") in ("support", "contradict", "neutral") else "neutral"
+        if not hypothesis:
+            stance = "neutral"
         themes.append({
             "id": f"t{n}",
+            "stance": stance,
             "title": str(th.get("title", f"Theme {n}"))[:120],
             "claim": humanise(str(th.get("claim", ""))[:400]),
             "reasoning": humanise(str(th.get("reasoning", ""))[:500]),
@@ -214,8 +245,12 @@ def manual_minutes_estimate(words: int, interviews: int) -> dict:
 
 # ------------------------------------------------------------------ step 6
 
+STANCE_LABEL = {"support": "supports your hypothesis", "contradict": "contradicts your hypothesis",
+                "neutral": "unrelated to your hypothesis"}
+
+
 def build_report(payload: dict) -> str:
-    """Deterministic: the report contains ONLY what the founder accepted, in their words."""
+    """Deterministic: the report contains ONLY what the founder decided, in their words. No AI is used here."""
     ctx = payload.get("context", "")
     hyp = payload.get("hypothesis", "")
     decision = payload.get("decision", "").strip()
@@ -224,6 +259,18 @@ def build_report(payload: dict) -> str:
     reviews = payload.get("reviews", {})
     issues = payload.get("interviewer_issues", [])
     interviews = payload.get("interviews", [])
+    stats = payload.get("stats", [])
+    reflection = payload.get("reflection", {}) or {}
+    timing = payload.get("timing", {}) or {}
+    names = payload.get("names", {}) or {}  # pseudonym -> real name, restored locally for the founder's report
+
+    def real(text: str) -> str:
+        for k in sorted(names, key=len, reverse=True):
+            text = text.replace(k, names[k])
+        return text
+
+    def cite(i):
+        return f'{real(i["interview"])}, line {i["line"]}'
 
     def quotes(th):
         rows = []
@@ -232,9 +279,8 @@ def build_report(payload: dict) -> str:
             if not i or reviews.get(th["id"], {}).get("excluded", {}).get(iid):
                 continue
             tag = "" if i["verification"] == "verified" else f" _(quote {i['verification'].replace('_', ' ')})_"
-            rows.append(f'  - "{i["quote"]}" - {i["interview"]}, line {i["line"]} '
-                        f'({i["evidence_type"].replace("_", " ")}){tag}')
-        return "\n".join(rows) or "  - (all evidence excluded by founder)"
+            rows.append(f'  - "{real(i["quote"])}" - {cite(i)} ({i["evidence_type"].replace("_", " ")}){tag}')
+        return rows or ["  - (all evidence excluded by founder)"]
 
     groups = {"accept": [], "needs_evidence": [], "reject": []}
     for th in themes:
@@ -242,17 +288,31 @@ def build_report(payload: dict) -> str:
         if r.get("verdict") in groups:
             groups[r["verdict"]].append((th, r))
 
-    out = [f"# Customer discovery synthesis",
+    out = ["# Customer discovery synthesis",
            f"_Generated {time.strftime('%Y-%m-%d')} with SignalSift. Every conclusion below was reviewed and "
-           f"decided by the founder; the AI only proposed themes and found quotes._", ""]
+           f"decided by the founder; the AI only proposed themes, found quotes and answered challenges._", ""]
     if ctx:
         out += [f"**Startup:** {ctx}", ""]
     if hyp:
         out += [f"**Hypothesis going in:** {hyp}", ""]
-    out += [f"**Interviews analysed:** {len(interviews)} ({', '.join(interviews)})", ""]
+    out += [f"**Interviews analysed:** {len(interviews)} ({', '.join(real(x) for x in interviews)})", ""]
 
     if decision:
         out += ["## Founder's decision", decision, ""]
+
+    b, a = reflection.get("confidence_before"), reflection.get("confidence_after")
+    notes = reflection.get("notes") or []
+    if b is not None or notes or reflection.get("prediction"):
+        out.append("## Reflection")
+        if b is not None and a is not None:
+            shift = int(a) - int(b)
+            out.append(f"- Confidence in the hypothesis: **{b}% before → {a}% after** "
+                       f"({'+' if shift >= 0 else ''}{shift} points)")
+        if reflection.get("prediction"):
+            out.append(f"- Prediction written before seeing any results: _{reflection['prediction']}_")
+        for n in notes[:8]:
+            out.append(f"- Bias check: {n}")
+        out.append("")
 
     def section(title, items, empty):
         out.append(f"## {title}")
@@ -261,30 +321,58 @@ def build_report(payload: dict) -> str:
             return
         for th, r in items:
             s = th["strength"]
-            out.append(f"### {th['title']}")
-            out.append(f"{th['claim']}")
+            out.append(f"### {real(th['title'])}")
+            out.append(real(th["claim"]))
             out.append(f"- Evidence strength: **{s['level']}** ({s['score']}/100: {s['breakdown']})")
+            if hyp and th.get("stance"):
+                out.append(f"- Relation to hypothesis: {STANCE_LABEL.get(th['stance'], th['stance'])}")
             if r.get("note"):
                 out.append(f"- Founder's note: {r['note']}")
-            out.append(f"- Counter-evidence: {th['counter_evidence']}")
+            out.append(f"- Counter-evidence: {real(th['counter_evidence'])}")
             out.append("- Supporting quotes:")
-            out.append(quotes(th))
+            out.extend(quotes(th))
             contra = [insights[x] for x in th.get("contradicting_ids", []) if x in insights]
             if contra:
                 out.append("- Contradicting quotes:")
-                out.extend(f'  - "{i["quote"]}" - {i["interview"]}, line {i["line"]}' for i in contra)
+                out.extend(f'  - "{real(i["quote"])}" - {cite(i)}' for i in contra)
+            for c in (r.get("challenges") or [])[:5]:
+                out.append(f'- Founder challenged: "{c.get("challenge", "")}"')
+                out.append(f'  - Agent (evidence only): {real(c.get("response", ""))}')
+                if c.get("missing"):
+                    out.append(f'  - Missing evidence: {real(c["missing"])}')
             if th.get("next_question"):
-                out.append(f"- Next question to ask: _{th['next_question']}_")
+                out.append(f"- Next question to ask: _{real(th['next_question'])}_")
             out.append("")
 
-    section("Validated (accepted by founder)", groups["accept"], "_No theme accepted yet._")
+    section("Validated (accepted by founder)", groups["accept"], "_No theme accepted._")
     section("Needs more evidence", groups["needs_evidence"], "_None._")
     section("Rejected by founder", groups["reject"], "_None._")
 
+    # next interview guide: questions for everything still open, plus technique reminders
+    open_q = [real(th["next_question"]) for th, r in groups["needs_evidence"] if th.get("next_question")]
+    open_q += [real(th["next_question"]) for th, r in groups["accept"]
+               if th.get("next_question") and th["strength"]["level"] == "weak"]
+    out += ["## Next interview guide",
+            "_Questions about what people did, not what they would do. Built from the themes you marked "
+            "\"needs more evidence\" or accepted on weak evidence._", ""]
+    if open_q:
+        out += [f"{n}. {q}" for n, q in enumerate(dict.fromkeys(open_q), start=1)]
+    else:
+        out.append("_No open themes: nothing left to test from this round._")
+    out += ["", "Reminders: let them talk (aim to speak less than a third of the time) · ask about the last time it "
+            "happened · ask what they already pay or use · never pitch before the end · dig into strong emotions.", ""]
+
+    if stats:
+        out += ["## Interview technique", "| Interview | You talked | Past-focused Qs | Future/hypothetical Qs | Leading Qs |",
+                "|---|---|---|---|---|"]
+        for st in stats:
+            out.append(f'| {real(st["interview"])} | {int(st["interviewer_talk_share"] * 100)}% | {st["past_questions"]} | '
+                       f'{st["future_questions"]} | {st["leading_questions"]} |')
+        out.append("")
     if issues:
-        out.append("## Interview technique: questions to rephrase next time")
+        out.append("**Questions to rephrase next time:**")
         for i in issues[:12]:
-            out.append(f'- {i.get("interview", "")} line {i["line"]}: "{i["question"]}" - {i["advice"]}')
+            out.append(f'- {real(i.get("interview", ""))} line {i["line"]}: "{real(i["question"])}" - {i["advice"]}')
         out.append("")
 
     usage = payload.get("usage") or {}
@@ -292,7 +380,11 @@ def build_report(payload: dict) -> str:
         out += ["## How this was produced",
                 f"- Model calls: {usage.get('calls', 0)}, tokens: {usage.get('total_tokens', 0)} "
                 f"(free tier, models: {', '.join(usage.get('models', {}).keys()) or 'n/a'})",
-                "- Quote verification and evidence scores are computed by code, not by the model.", ""]
+                "- Quote verification, evidence scores, the bias check and this report are computed by code, not by the model.",
+                *([f"- Time: agent {timing.get('agent_seconds', 0)} s + founder review {timing.get('review_minutes', 0)} min, "
+                   f"versus ~{timing.get('manual_minutes', 0)} min estimated by hand"] if timing else []),
+                f"- Names {'were replaced with pseudonyms before anything was sent to the model' if names else 'were sent to the model as written'}.",
+                ""]
     return "\n".join(out)
 
 

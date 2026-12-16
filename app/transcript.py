@@ -166,3 +166,22 @@ def flag_interviewer_questions(t: Transcript) -> list[dict]:
                               "advice": advice, "source": "rule"})
                 break
     return flags
+
+
+# ------------------------------------------------------ interview quality stats
+PAST_Q = re.compile(r"\b(last time|when did|did you|have you|tell me about|walk me through|what happened|how did|how do you|what do you (use|do)|when was)\b")
+FUTURE_Q = re.compile(r"\b(would|will|could) you\b|\bif (we|i|there|you|someone)\b|\bwhat would\b")
+
+
+def interview_stats(t: Transcript, flags: list[dict]) -> dict:
+    """Deterministic interview-technique metrics (good discovery interviews: customer talks most,
+    questions are about the past, few leading questions)."""
+    w_int = sum(len(l.text.split()) for l in t.lines if l.is_interviewer)
+    w_cus = sum(len(l.text.split()) for l in t.lines if not l.is_interviewer)
+    qs = [l.text.lower() for l in t.lines if l.is_interviewer and "?" in l.text]
+    future = sum(1 for q in qs if FUTURE_Q.search(q))
+    past = sum(1 for q in qs if PAST_Q.search(q) and not FUTURE_Q.search(q))
+    return {"interviewer_words": w_int, "customer_words": w_cus,
+            "interviewer_talk_share": round(w_int / max(w_int + w_cus, 1), 2),
+            "questions": len(qs), "past_questions": past, "future_questions": future,
+            "leading_questions": len(flags)}

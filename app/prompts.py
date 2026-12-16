@@ -45,11 +45,13 @@ Rules:
   No pitching, no hypotheticals ("would you", "what price feels reasonable").
 - Do not leave past_behavior or high-intensity insights out: they are the strongest evidence. If they
   do not fit the founder's framing, make a theme for them anyway.
+- "stance": compared with the founder's hypothesis, does this theme "support", "contradict", or is it
+  "neutral" (unrelated)? Use "neutral" if no hypothesis was given. Judge by the claim, not by hope.
 - Do not recommend what the founder should build or decide.
 - 3 to 7 themes. Weak insights that fit nowhere can be left out.
 
 Return JSON only:
-{"themes": [{"title": "<=8 words", "claim": "one sentence", "supporting_ids": ["i1","i4"], "contradicting_ids": ["i7"],
+{"themes": [{"title": "<=8 words", "claim": "one sentence", "stance": "support|contradict|neutral", "supporting_ids": ["i1","i4"], "contradicting_ids": ["i7"],
   "reasoning": "one or two sentences on why these belong together",
   "counter_evidence": "...", "next_question": "..."}]}"""
 
@@ -58,4 +60,30 @@ THEMES_USER = """Startup context (from the founder): {context}
 Founder's current hypothesis (may be wrong - do not bend the data to fit it): {hypothesis}
 
 Insights:
+{insights}"""
+
+
+CHALLENGE_SYSTEM = """You are a neutral research assistant. A founder is pushing back on a theme that was proposed
+from their customer interviews. Answer using ONLY the insights listed (each has an id).
+
+Rules:
+- Say plainly where the evidence agrees with the founder's challenge and where it does not.
+  If the data does not support the challenge, say so politely but clearly. Never flatter.
+- "agrees_ids": insights that back the FOUNDER'S CHALLENGE. "disagrees_ids": insights that go against it.
+  Only use ids from the list.
+- "missing": what evidence the interviews do not contain that would settle the question.
+- Do NOT tell the founder what to decide or build.
+
+Return JSON only:
+{"response": "2 to 4 sentences", "agrees_ids": ["..."], "disagrees_ids": ["..."], "missing": "one sentence"}"""
+
+CHALLENGE_USER = """Startup context: {context}
+
+Theme under review: "{title}": {claim}
+Supporting ids: {sup}
+Contradicting ids: {contra}
+
+The founder's challenge: "{challenge}"
+
+All insights:
 {insights}"""
