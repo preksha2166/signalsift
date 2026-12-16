@@ -1,0 +1,16 @@
+Interviewer: Hi Sam, could you describe your work?
+Sam: Motion design and animation, mostly for agencies, sometimes direct for brands. I've been freelance for eight years.
+Interviewer: Tell me about the last invoice that was paid late.
+Sam: Right now, actually. An agency owes me 4,200 euros from September. It's December. I've sent five emails and I'm about to send a formal letter.
+Interviewer: What have you done so far?
+Sam: I have a sequence of email templates I wrote years ago: friendly, firmer, final notice. I copy them into Gmail and change the names. I also started adding a late fee clause to contracts in 2023 after a bad year.
+Interviewer: What happened in that bad year?
+Sam: Three clients paid late in the same quarter. I had to put rent on my credit card. That's when I got serious. I even paid a debt-collection service once, they took 15 percent.
+Interviewer: How long do you spend chasing in a typical month?
+Sam: When things are normal, maybe an hour. When someone's really late like now, it's on my mind every day. The time isn't the real cost, it's the stress and the cash flow.
+Interviewer: Have you tried software for it?
+Sam: I tried two invoicing apps. Both had reminders. The problem is agencies ignore automated emails. What works is me personally emailing the right person, or calling the producer I worked with.
+Interviewer: Do you like the idea of a tool that writes the reminders for you?
+Sam: Sure, sounds handy.
+Interviewer: What would actually help with the agency situation?
+Sam: Knowing who to contact. Accounts payable ignores me. The producer can push it through. If something told me "this one is 30 days late, email the producer, not accounts", that would be useful.

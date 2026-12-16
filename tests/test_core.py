@@ -1,0 +1,76 @@
+import os
+os.environ["LLM_PROVIDER"] = "mock"
+
+from pathlib import Path
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.pipeline import build_report, score_theme
+from app.transcript import flag_interviewer_questions, parse_transcript, verify_quote
+
+SAMPLES = Path(__file__).resolve().parent.parent / "samples"
+client = TestClient(app)
+
+
+def maya():
+    return parse_transcript("maya", "Maya", (SAMPLES / "01_maya_brand_designer.txt").read_text(encoding="utf-8"))
+
+
+def test_parse_roles():
+    t = maya()
+    assert t.lines[0].is_interviewer and not t.lines[1].is_interviewer
+    assert t.lines[1].speaker == "Maya"
+
+
+def test_verify_exact_close_missing_and_interviewer():
+    t = maya()
+    assert verify_quote(t, "I have a column for the due date")["status"] == "verified"
+    assert verify_quote(t, "i have a column for the due-date!")["status"] == "verified"
+    assert verify_quote(t, "I paid for an invoicing tool for around a year, 12 euros a month")["status"] == "close"
+    assert verify_quote(t, "I would happily pay 50 euros a month for this")["status"] == "not_found"
+    r = verify_quote(t, "Wouldn't it be great if the reminders were written in your own voice")
+    assert r["status"] == "verified" and r["by_interviewer"]
+
+
+def test_leading_question_rules():
+    t = parse_transcript("lena", "Lena", (SAMPLES / "03_lena_ux_freelancer.txt").read_text(encoding="utf-8"))
+    issues = {i["issue"] for i in flag_interviewer_questions(t)}
+    assert "hypothetical" in issues
+    assert len(flag_interviewer_questions(t)) >= 3
+
+
+def test_score_excludes_unverified():
+    base = dict(by_interviewer=False, verification="verified")
+    good = [dict(base, interview_id="a", evidence_type="past_behavior"), dict(base, interview_id="b", evidence_type="past_behavior")]
+    soft = [dict(base, interview_id="a", evidence_type="hypothetical"), dict(base, interview_id="a", evidence_type="past_behavior", verification="not_found")]
+    assert score_theme(good, 2)["level"] == "strong"
+    s = score_theme(soft, 4)
+    assert s["level"] == "weak" and s["only_soft_evidence"] and "excluded" in s["breakdown"]
+
+
+def test_full_api_flow_with_checkpoint():
+    s = client.get("/api/samples").json()
+    assert len(s["interviews"]) == 4 and s["hypothesis"]
+    insights, words = [], 0
+    for n, iv in enumerate(s["interviews"]):
+        r = client.post("/api/extract", json={"interview": {"id": f"iv{n}", "name": iv["name"], "text": iv["text"]}, "context": s["context"]})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        # the mock invents one quote per interview: it must be caught
+        assert any(i["verification"] == "not_found" and i["warnings"] for i in body["insights"])
+        insights += body["insights"]; words += body["words"]
+    th = client.post("/api/themes", json={"insights": insights, "total_interviews": 4, "words": words}).json()
+    assert th["themes"] and th["manual_estimate"]["total"] > 30
+    all_ids = {i["id"] for i in insights}
+    assert all(x in all_ids for t in th["themes"] for x in t["insight_ids"])  # bogus id dropped
+    payload = {"themes": th["themes"], "insights": insights, "reviews": {}, "decision": "Interview more agencies."}
+    # checkpoint enforced server-side
+    assert client.post("/api/report", json=payload).status_code == 409
+    payload["reviews"] = {t["id"]: {"verdict": "accept" if k == 0 else "reject", "note": "ok"} for k, t in enumerate(th["themes"])}
+    rep = client.post("/api/report", json=payload)
+    assert rep.status_code == 200 and "Founder's decision" in rep.text and "Rejected by founder" in rep.text
+
+
+def test_rejects_tiny_transcript():
+    r = client.post("/api/extract", json={"interview": {"id": "x", "name": "x", "text": "hello"}})
+    assert r.status_code == 422

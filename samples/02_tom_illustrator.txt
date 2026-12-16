@@ -1,0 +1,14 @@
+Interviewer: Hi Tom, thanks for joining. What kind of work do you do?
+Tom: I'm an illustrator. Mostly children's books and some editorial work for magazines.
+Interviewer: How do you get paid by those clients?
+Tom: Publishers and magazines have accounts departments. I send the invoice, it goes into their system, and they pay on their schedule, usually 30 or 45 days.
+Interviewer: When was the last time a payment was late?
+Tom: Hmm, maybe two years ago? A magazine went under and never paid. Chasing would not have helped, they just had no money.
+Interviewer: Do you ever have to follow up on invoices?
+Tom: Rarely. Once or twice a year I email accounts payable and they tell me which payment run it's in. Takes five minutes.
+Interviewer: Don't you think an automatic reminder tool would save you time?
+Tom: Not really, to be honest. My problem isn't late payment, it's getting enough commissions. If you built something for finding clients, I'd look at that.
+Interviewer: What do you use to send invoices today?
+Tom: My accountant gave me a free template in Word. I export a PDF. It's fine.
+Interviewer: What's the most frustrating part of the business side of freelancing for you?
+Tom: Tax time. I spend a full weekend every April sorting receipts. That's the thing I hate.

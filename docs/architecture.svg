@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#55595f"/></marker>
+    <style>
+      .box{fill:#fff;stroke:#c9c6bd;stroke-width:1.5;rx:10}
+      .llm{fill:#eef3fb;stroke:#7d9cc9}
+      .code{fill:#eef6f0;stroke:#7fae8b}
+      .human{fill:#fff6e3;stroke:#d29a2e;stroke-width:2.5}
+      .t{font-size:16px;font-weight:600;fill:#1d1f23}
+      .s{font-size:12.5px;fill:#55595f}
+      .lbl{font-size:12px;fill:#55595f;font-style:italic}
+      .ln{stroke:#55595f;stroke-width:1.6;fill:none;marker-end:url(#a)}
+      .zone{fill:none;stroke:#b9b6ad;stroke-dasharray:6 5;rx:14}
+      .zt{font-size:13px;font-weight:600;fill:#8a8680;letter-spacing:.06em}
+    </style>
+  </defs>
+  <rect width="1200" height="640" fill="#f6f5f1"/>
+  <text x="40" y="44" font-size="24" font-weight="700" fill="#1d1f23">SignalSift: architecture</text>
+  <text x="40" y="68" class="s">Blue = free open-weight LLM step · Green = deterministic code (no AI) · Amber = human checkpoint</text>
+
+  <!-- zones -->
+  <rect class="zone" x="24" y="92" width="250" height="520"/><text x="40" y="114" class="zt">BROWSER (founder)</text>
+  <rect class="zone" x="296" y="92" width="600" height="520"/><text x="312" y="114" class="zt">FASTAPI SERVER (stateless, free host)</text>
+  <rect class="zone" x="918" y="92" width="258" height="520"/><text x="934" y="114" class="zt">FREE MODEL PROVIDER</text>
+
+  <!-- browser -->
+  <rect class="box" x="44" y="134" width="210" height="96"/>
+  <text x="58" y="160" class="t">1. Input</text>
+  <text x="58" y="182" class="s">Transcripts (paste/upload)</text>
+  <text x="58" y="200" class="s">Startup context</text>
+  <text x="58" y="218" class="s">Founder's hypothesis</text>
+
+  <rect class="box human" x="44" y="330" width="210" height="150"/>
+  <text x="58" y="356" class="t">5. HUMAN CHECKPOINT</text>
+  <text x="58" y="378" class="s">Per theme: Accept / Needs</text>
+  <text x="58" y="395" class="s">evidence / Reject + note</text>
+  <text x="58" y="412" class="s">Exclude untrusted quotes</text>
+  <text x="58" y="429" class="s">Weak evidence needs a reason</text>
+  <text x="58" y="446" class="s">Founder writes the decision</text>
+  <text x="58" y="466" class="s" font-weight="600">Report locked until done</text>
+
+  <rect class="box" x="44" y="530" width="210" height="66"/>
+  <text x="58" y="556" class="t">7. Report (.md)</text>
+  <text x="58" y="576" class="s">Only founder-accepted claims</text>
+
+  <!-- server -->
+  <rect class="box llm" x="318" y="134" width="270" height="96"/>
+  <text x="332" y="160" class="t">2. Extract (per interview)</text>
+  <text x="332" y="182" class="s">Pains, workarounds, spend + verbatim</text>
+  <text x="332" y="200" class="s">quote, line no., evidence type</text>
+  <text x="332" y="218" class="s">Flags leading questions</text>
+
+  <rect class="box code" x="610" y="134" width="266" height="96"/>
+  <text x="624" y="160" class="t">3. Verify (code)</text>
+  <text x="624" y="182" class="s">Find every quote in the transcript</text>
+  <text x="624" y="200" class="s">verified / near / not found</text>
+  <text x="624" y="218" class="s">Catch interviewer-said quotes · rules</text>
+
+  <rect class="box llm" x="318" y="270" width="270" height="96"/>
+  <text x="332" y="296" class="t">4a. Cluster themes</text>
+  <text x="332" y="318" class="s">Falsifiable claims + reasoning</text>
+  <text x="332" y="336" class="s">Devil's-advocate counter-evidence</text>
+  <text x="332" y="354" class="s">Next past-focused question</text>
+
+  <rect class="box code" x="610" y="270" width="266" height="96"/>
+  <text x="624" y="296" class="t">4b. Score + validate (code)</text>
+  <text x="624" y="318" class="s">Drop invented insight ids</text>
+  <text x="624" y="336" class="s">Strength = breadth x evidence type</text>
+  <text x="624" y="354" class="s">Unverified quotes count as 0</text>
+
+  <rect class="box code" x="318" y="530" width="558" height="66"/>
+  <text x="332" y="556" class="t">6. Report builder (code, no AI)</text>
+  <text x="332" y="576" class="s">Server re-checks every theme has a verdict (HTTP 409 otherwise) · templated from founder decisions</text>
+
+  <rect class="box" x="318" y="410" width="558" height="80"/>
+  <text x="332" y="436" class="t">Reliability layer</text>
+  <text x="332" y="458" class="s">JSON mode · invalid-JSON repair retry · 429/5xx backoff (Retry-After) · fallback model</text>
+  <text x="332" y="476" class="s">Chunking for long transcripts · per-IP rate limit on shared key · token + call counter</text>
+
+  <!-- provider -->
+  <rect class="box llm" x="938" y="134" width="218" height="120"/>
+  <text x="952" y="160" class="t">Groq free tier</text>
+  <text x="952" y="182" class="s">Llama 3.3 70B (open weights)</text>
+  <text x="952" y="200" class="s">fallback: Llama 3.1 8B</text>
+  <text x="952" y="222" class="s">OpenAI-compatible API</text>
+  <text x="952" y="240" class="s">No card, no paid plan</text>
+
+  <rect class="box llm" x="938" y="290" width="218" height="96"/>
+  <text x="952" y="316" class="t">or Ollama (local)</text>
+  <text x="952" y="338" class="s">Same code, change 2 env vars</text>
+  <text x="952" y="356" class="s">Zero accounts, data never</text>
+  <text x="952" y="374" class="s">leaves the laptop</text>
+
+  <!-- arrows -->
+  <path class="ln" d="M254 182 H316"/>
+  <path class="ln" d="M588 182 H608"/>
+  <path class="ln" d="M743 230 V250 H453 V268"/>
+  <path class="ln" d="M588 318 H608"/>
+  <path class="ln" d="M743 366 V385 H230 V328"/>
+  <text x="440" y="400" class="lbl">themes + evidence + scores</text>
+  <path class="ln" d="M150 480 V505 H597 V528"/>
+  <text x="300" y="500" class="lbl">decisions</text>
+  <path class="ln" d="M318 563 H256"/>
+  <path class="ln" d="M453 134 V124 H1047 V132" stroke-dasharray="4 4"/>
+  <text x="640" y="117" class="lbl">LLM calls: 1 per interview (more only if very long) + 1 to cluster</text>
+  <path class="ln" d="M588 282 H599 V258 H905 V200 H936" stroke-dasharray="4 4"/>
+</svg>

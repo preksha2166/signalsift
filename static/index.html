@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SignalSift: customer interviews you can check</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">◆</span>
+    <div>
+      <h1>SignalSift</h1>
+      <p class="tag">Turns customer interviews into evidence you can check. You decide what it means.</p>
+    </div>
+  </div>
+  <button class="ghost" id="settingsBtn" aria-expanded="false">Settings</button>
+</header>
+
+<section id="settings" class="panel hidden">
+  <h3>Model and key</h3>
+  <p class="muted" id="modelInfo">Checking server…</p>
+  <label>Your own free Groq API key (optional)
+    <input type="password" id="ownKey" placeholder="gsk_… (kept in this browser tab only, never stored on the server)">
+  </label>
+  <p class="muted small">Get one free at console.groq.com in under a minute, no card needed. Use it if the shared demo key hits its rate limit.</p>
+</section>
+
+<ol class="steps" id="stepper">
+  <li data-step="setup" class="on">1 · Interviews</li>
+  <li data-step="run">2 · Agent works</li>
+  <li data-step="review">3 · You review</li>
+  <li data-step="report">4 · Report</li>
+</ol>
+
+<!-- STEP 1 -->
+<main id="view-setup" class="view">
+  <div class="grid2">
+    <div class="panel">
+      <h2>What are you testing?</h2>
+      <label>Your startup in one or two sentences
+        <textarea id="context" rows="3" placeholder="e.g. A tool that helps freelance designers get paid on time."></textarea>
+      </label>
+      <label>Your hypothesis going in <span class="muted">(the agent is told not to bend the data to fit it)</span>
+        <textarea id="hypothesis" rows="3" placeholder="e.g. Freelancers lose hours chasing invoices and would pay €15/month to automate it."></textarea>
+      </label>
+      <label>Interviewer's name in the transcripts
+        <input id="interviewerLabel" placeholder="Interviewer (also detects Q:, Me:, Founder:)">
+      </label>
+      <div class="hint">
+        <strong>Transcript format:</strong> one speaker turn per line, like <code>Interviewer: …</code> / <code>Maya: …</code>.
+        Exports from Otter, Zoom or Google Meet work after a quick find-and-replace.
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row between">
+        <h2>Interviews <span class="count" id="ivCount">0</span></h2>
+        <div class="row gap">
+          <button class="ghost" id="demoBtn">Load 4 demo interviews</button>
+          <label class="ghost filebtn">Upload .txt<input type="file" id="fileIn" accept=".txt,.md" multiple hidden></label>
+        </div>
+      </div>
+      <div id="ivList"></div>
+      <button class="ghost wide" id="addIv">+ Paste an interview</button>
+    </div>
+  </div>
+  <div class="actions">
+    <p class="muted small" id="privacyNote">Transcripts are sent to the model provider for analysis and are not stored by SignalSift. Remove names you don't want to share.</p>
+    <button class="primary" id="runBtn">Run the agent →</button>
+  </div>
+</main>
+
+<!-- STEP 2 -->
+<main id="view-run" class="view hidden">
+  <div class="panel narrow">
+    <h2>The agent is working <span class="timer" id="timer">0.0s</span></h2>
+    <ul class="log" id="log"></ul>
+    <div class="error hidden" id="runError"></div>
+  </div>
+</main>
+
+<!-- STEP 3: HUMAN CHECKPOINT -->
+<main id="view-review" class="view hidden">
+  <div class="checkpoint-banner">
+    <div>
+      <strong>Your checkpoint.</strong> The agent has proposed themes. Nothing goes into the report until you decide on each one.
+      Read the counter-evidence, open the quotes in context, and leave out anything you don't trust.
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <div class="hyp" id="hypReminder"></div>
+
+  <div class="review-grid">
+    <div id="themes"></div>
+    <aside>
+      <div class="panel">
+        <h3>Your interview technique</h3>
+        <p class="muted small">Questions that may have biased the answers. Evidence from the answers to these is weaker.</p>
+        <ul class="issues" id="issues"></ul>
+      </div>
+      <div class="panel">
+        <h3>Left out of every theme</h3>
+        <p class="muted small">Check that nothing important was dropped.</p>
+        <ul class="unclustered" id="unclustered"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <div class="panel decision">
+    <h2>Your decision</h2>
+    <label>Having seen the evidence, what will you do next? <span class="muted">(required, in your own words: the agent will not write this for you)</span>
+      <textarea id="decision" rows="3" placeholder="e.g. Pivot the interviews towards agency-facing freelancers; test whether 'who to contact' is the real pain before building reminders."></textarea>
+    </label>
+    <div class="row between">
+      <span class="muted" id="reviewProgress"></span>
+      <button class="primary" id="reportBtn" disabled>Create report from my decisions →</button>
+    </div>
+  </div>
+</main>
+
+<!-- STEP 4 -->
+<main id="view-report" class="view hidden">
+  <div class="panel narrow">
+    <div class="row between">
+      <h2>Report</h2>
+      <div class="row gap">
+        <button class="ghost" id="backReview">← Back to review</button>
+        <button class="ghost" id="copyMd">Copy Markdown</button>
+        <button class="primary" id="dlMd">Download .md</button>
+      </div>
+    </div>
+    <article id="reportOut" class="md"></article>
+  </div>
+</main>
+
+<dialog id="ctxDialog">
+  <div class="row between"><h3 id="ctxTitle"></h3><button class="ghost" id="ctxClose">Close</button></div>
+  <pre id="ctxBody"></pre>
+</dialog>
+
+<footer class="foot">Runs on open-weight Llama models via a free tier. Quote checks and evidence scores are computed by code, not by the AI.</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

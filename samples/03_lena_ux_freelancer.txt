@@ -1,0 +1,16 @@
+Interviewer: Thanks Lena. Tell me about your freelance setup.
+Lena: I do UX and web design, mostly for startups. I left an agency about a year ago.
+Interviewer: Would you use an app that chases your invoices automatically?
+Lena: Oh, absolutely, I'd totally use that. That sounds amazing.
+Interviewer: How much would you pay for it?
+Lena: Probably 20 euros a month? Maybe more. It's such a good idea.
+Interviewer: Have you had late payments since you went freelance?
+Lena: A few. One startup paid me six weeks late because their funding round got delayed. I mostly just waited, I didn't want to ruin the relationship because they send me a lot of work.
+Interviewer: How did you follow up with them?
+Lena: I sent one email. Then I mentioned it in a meeting. That was it.
+Interviewer: How do you currently track who has paid?
+Lena: I check my bank app when I remember. I don't really have a system. I should probably have one.
+Interviewer: Have you ever looked for a tool to help with this?
+Lena: Not really. I googled invoice templates once. I've been meaning to sort it out but there's always client work first.
+Interviewer: If we made it really simple, would you sign up today?
+Lena: For sure, send me the link!
