@@ -4,3 +4,9 @@ __pycache__/
 .venv/
 .pytest_cache/
 .claude/
+
+# video build output (large)
+video/work/
+video/out/
+*.mp4
+*.mkv
