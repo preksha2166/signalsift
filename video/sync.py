@@ -81,6 +81,25 @@ ONES = "zero one two three four five six seven eight nine ten eleven twelve thir
 TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
 
 
+# Whisper mishearings of product names and words from the script, fixed in the burned-in captions
+CAPTION_FIXES = [(r"\bSignal ?Shift\b", "SignalSift"), (r"signal ?s(h)?ift\.(on)?render\.com", "signalsift.onrender.com"),
+                 (r"\bchanging late\b", "chasing late"), (r"\bExcept what\b", "Accept what"),
+                 (r"\bmetric shows\b", "matrix shows"), (r"\bbiased check\b", "bias check"),
+                 (r"\breads low\b", "rates low"), (r"\bPay ?nudge\b", "PayNudge"),
+                 (r"\bmay be 20 euros\b", "'maybe 20 euros'"), (r"\bGPT[- ]?OSS\b", "gpt-oss"),
+                 (r"\bEvery code is checked\b", "Every quote is checked"), (r"\breal code\.", "real quote."),
+                 (r"\bopen read\b", "open-weight"), (r"\breads (low )?on purpose\b", "rates low on purpose"),
+                 (r"\bIt all 'maybe", "It's all 'maybe"), (r"\bwhat's validates\b", "what's validated"),
+                 (r"\bmodel proposed\b", "model proposes"), (r"\bFree open-weight\b", "Free, open-weight")]
+
+
+def fix_captions(srt):
+    text = srt.read_text(encoding="utf-8")
+    for pat, rep in CAPTION_FIXES:
+        text = re.sub(pat, rep, text, flags=re.I)
+    srt.write_text(text, encoding="utf-8")
+
+
 def num_words(n):
     if n < 20:
         return ONES[n]
@@ -164,8 +183,8 @@ def find_chunks(words):
     toks = [t for t, _ in flat]
     starts, pos = [], 0
     for k, (beat, text) in enumerate(CHUNKS):
-        key = norm(text)[:6]
-        nxt_key = norm(CHUNKS[k + 1][1])[:6] if k + 1 < len(CHUNKS) else None
+        key = norm(text)[:8]
+        nxt_key = norm(CHUNKS[k + 1][1])[:8] if k + 1 < len(CHUNKS) else None
 
         def best_from(p0, key, limit=None):
             best, bi = 0.0, None
@@ -177,7 +196,7 @@ def find_chunks(words):
             return best, bi
 
         r, i = best_from(pos, key)
-        if bi_ok := (i is not None and r >= 0.6):
+        if bi_ok := (i is not None and r >= 0.5):
             # retake: another good match of the same opening before the next chunk starts -> take the later one
             limit = None
             if nxt_key:
@@ -335,6 +354,7 @@ def build(voice_src):
                 break
     srt = WORK / "captions.srt"
     write_srt([seg], srt)
+    fix_captions(srt)
 
     body = render_video(plans, screen, shift)
     out_starts, acc = {}, 0.0
@@ -368,8 +388,11 @@ def build(voice_src):
             overlay(CARDS / f"label_{name}.png", a, a + 3.8)
     overlay(CARDS / "architecture.png", shift, shift + ARCH_S, 0.4)
     overlay(CARDS / "end.png", shift + ARCH_S, total + 1, 0.4)
+    chain.append(f"[{last}]scale=in_range=full:out_range=tv,format=yuv420p[fin]")  # JPEG frames are full range
+    last = "fin"
     final = OUT / "signalsift_demo.mp4"
     run([*inputs, "-filter_complex", ";".join(chain), "-map", f"[{last}]", "-map", "1:a", "-t", f"{total:.2f}",
+         "-af", "loudnorm=I=-14:TP=-1.5:LRA=9", "-color_range", "tv",
          "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", FPS,
          "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", final])
     report = [{"beat": p["beat"], "voice_s": round(p["v"], 2), "final_s": round(p["out"], 2),

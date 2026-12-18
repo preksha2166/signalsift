@@ -4,7 +4,7 @@
 
 Built for the *AI Agents for Founders Challenge, HETIC 2026*.
 
-**Try it live:** https://signalsift.onrender.com (free tier; the first load may take ~40 s to wake up). Click **Try the demo** and run.
+**Demo video:** https://youtu.be/-vCXaGkDfvM · **Try it live:** https://signalsift.onrender.com (free tier; the first load may take ~40 s to wake up). Click **Try the demo** and run.
 
 Founders run customer interviews, and then a pile of transcripts sits there. Turning them into
 "what did we actually learn?" means hours of re-reading, highlighting quotes and sticky-note clustering,
