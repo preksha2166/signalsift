@@ -1,4 +1,4 @@
-"""Turn the raw screen recording into the final demo video.
+"""ffmpeg/Whisper helpers for the demo video (sync.py does the real edit), plus a simple cut-list editor.
 
   python video/edit.py transcribe RAW.mp4     -> video/work/raw_transcript.txt (timestamps, for choosing cuts)
   python video/edit.py build video/edit.json  -> video/out/signalsift_demo.mp4
