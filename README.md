@@ -1,5 +1,7 @@
 # SignalSift
 
+[![CI](https://github.com/preksha2166/signalsift/actions/workflows/ci.yml/badge.svg)](https://github.com/preksha2166/signalsift/actions/workflows/ci.yml)
+
 **Customer-discovery interviews turned into evidence you can check. You stay the one who decides.**
 
 Built for the *AI Agents for Founders Challenge, HETIC 2026*.
