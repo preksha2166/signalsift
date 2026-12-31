@@ -112,3 +112,22 @@ def test_interview_stats():
     t = parse_transcript("lena", "Lena", (SAMPLES / "03_lena_ux_freelancer.txt").read_text(encoding="utf-8"))
     st = interview_stats(t, flag_interviewer_questions(t))
     assert st["future_questions"] >= 3 and st["past_questions"] >= 2 and 0 < st["interviewer_talk_share"] < 1
+
+
+# ------------------------------------------------------------ fabricated quotes
+
+def test_quote_stitched_across_speakers_is_not_verified():
+    # interviewer question + customer answer glued together is not something either person said
+    t = maya()
+    r = verify_quote(t, "Walk me through the last time a client paid you late. Last month, actually.")
+    assert r["status"] != "verified"
+
+
+def test_quote_with_changed_number_is_not_verified():
+    t = maya()
+    assert verify_quote(t, "A bakery owed me 1,800 euros for a full rebrand")["status"] == "verified"
+    assert verify_quote(t, "A bakery owed me 9,000 euros for a full rebrand")["status"] != "verified"
+
+
+def test_too_short_quote_is_not_found():
+    assert verify_quote(maya(), "ok")["status"] == "not_found"
