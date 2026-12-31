@@ -112,3 +112,46 @@ def test_interview_stats():
     t = parse_transcript("lena", "Lena", (SAMPLES / "03_lena_ux_freelancer.txt").read_text(encoding="utf-8"))
     st = interview_stats(t, flag_interviewer_questions(t))
     assert st["future_questions"] >= 3 and st["past_questions"] >= 2 and 0 < st["interviewer_talk_share"] < 1
+
+
+# ------------------------------------------------------------ fabricated quotes
+
+def test_quote_stitched_across_speakers_is_not_verified():
+    # interviewer question + customer answer glued together is not something either person said
+    t = maya()
+    r = verify_quote(t, "Walk me through the last time a client paid you late. Last month, actually.")
+    assert r["status"] != "verified"
+
+
+def test_quote_with_changed_number_is_not_verified():
+    t = maya()
+    assert verify_quote(t, "A bakery owed me 1,800 euros for a full rebrand")["status"] == "verified"
+    assert verify_quote(t, "A bakery owed me 9,000 euros for a full rebrand")["status"] != "verified"
+
+
+def test_too_short_quote_is_not_found():
+    assert verify_quote(maya(), "ok")["status"] == "not_found"
+
+
+class _FakeLLM:
+    """Stands in for a model that invents one of its two quotes."""
+
+    def json_call(self, system, user):
+        return {"insights": [
+            {"kind": "pain", "summary": "Chasing late payments", "quote": "I have a column for the due date",
+             "line": 6, "evidence_type": "past_behavior", "intensity": 3},
+            {"kind": "spend", "summary": "Would pay a lot", "quote": "I would gladly pay 80 euros a month for a fix",
+             "line": 10, "evidence_type": "hypothetical", "intensity": 5},
+        ], "interviewer_issues": []}
+
+
+def test_extract_interview_flags_invented_quote():
+    from app.pipeline import extract_interview
+    out = extract_interview(_FakeLLM(), maya(), "")
+    real, fake = out["insights"]
+    assert real["verification"] == "verified" and not real["warnings"]
+    assert fake["verification"] == "not_found"
+    assert any("not found" in w for w in fake["warnings"])
+    # and an invented quote never counts towards a theme's strength
+    s = score_theme([dict(fake, interview_id="a"), dict(fake, interview_id="b")], 2)
+    assert s["level"] == "weak"
